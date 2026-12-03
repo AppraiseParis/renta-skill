@@ -93,7 +93,7 @@ Avec `--donnees`, le script interroge aussi des sources publiques en accès libr
 |---|---|---|
 | Taux global de taxe foncière | DGFiP, fiscalité locale (data.gouv.fr) | si le projet ne donne pas la taxe foncière, elle est estimée et marquée « estimation, hors avis d'imposition » |
 | Zone tendue (zonage TLV) | décret n° 2025-1267 (data.gouv.fr) | point d'attention sur la hausse du loyer à la relocation |
-| Encadrement du niveau des loyers | arrêtés préfectoraux ; à Paris, loyers de référence de la Ville (opendata.paris.fr) | à Paris, alerte si le loyer saisi dépasse le loyer de référence majoré du quartier ; ailleurs, rappel de vérifier le plafond |
+| Encadrement du niveau des loyers | loyers de référence de la Ville de Paris (opendata.paris.fr) ; ailleurs, référentiel national des loyers de référence (data.gouv.fr, ODbL), chaque ligne renvoyant à son arrêté préfectoral | alerte si le loyer saisi dépasse le loyer de référence majoré du secteur |
 | Loyer d'annonce de la commune | carte des loyers de la DHUP (data.gouv.fr) | référence affichée, jamais un loyer proposé |
 | DPE publié à l'adresse | base des DPE de l'ADEME | point d'attention si un DPE F ou G y est publié |
 | Vacance du parc privé | LOVAC (data.gouv.fr) | contexte |
@@ -105,7 +105,9 @@ Chaque donnée porte sa source, son adresse web, son millésime et sa date de co
 
 Sans `--donnees`, rien n'est interrogé ; une clé `donnees_publiques` dans le projet est reprise telle quelle. Sans taxe foncière ni données publiques, le dossier signale qu'elle compte pour zéro.
 
-Ne sont pas repris : la qualité de l'air (le service régional demande des identifiants), les indices des Notaires (publiés en PDF, sans interface de données), les loyers de référence de l'encadrement hors Paris (publiés par chaque territoire sans interface commune : le rapport dit que la commune est encadrée et renvoie au simulateur officiel), la délinquance (écartée volontairement) et les annonces immobilières.
+L'encadrement couvre les neuf territoires concernés : Paris ; Lyon et Villeurbanne ; Lille, Hellemmes et Lomme ; Bordeaux ; Montpellier ; Plaine Commune ; Est Ensemble ; Grenoble-Alpes Métropole ; Pays basque. À Grenoble même, la carte des deux secteurs n'est pas publiée : le rapport donne le plafond le plus élevé et le signale.
+
+Ne sont pas repris : la qualité de l'air (le service régional demande des identifiants), les indices des Notaires (publiés en PDF, sans interface de données), la délinquance (écartée volontairement) et les annonces immobilières.
 
 ## Modèle d'IA testé et politique d'usage
 
