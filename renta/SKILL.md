@@ -43,13 +43,28 @@ script interroge l'API de data.gouv.fr autour de l'adresse. Sans accès réseau 
 `--dvf` : si le MCP public de data.gouv.fr est connecté, récupérez les ventes comme indiqué
 dans `references/dvf.md`, puis ajoutez `"dvf_fichiers": [...]` au projet et `lat`, `lon` dans `bien`.
 
-### 4. Expliquer
+### 4. Vérifier les comparables
+Avec `--dvf`, le script retient les 8 à 12 ventes les plus semblables du quartier, avec un score et
+la raison du choix. Pour garder la liste, ajoutez `"comparables_fichier": "comparables.json"` au
+projet. Proposez d'écarter une vente seulement pour un motif factuel (doublon, lot atypique), jamais
+pour embellir le prix au m². L'utilisateur décide : `"comparables_choix": {"exclure": {…}}`, puis relancez.
+
+### 5. Étude de marché
+Si vous avez une recherche web, rédigez une note sur la commune ou le quartier du bien (tension locative, évolution des loyers et des prix, vacance, projets qui pèsent sur la demande. Ne proposez aucun loyer : le loyer reste celui de l'utilisateur).
+Chaque chiffre porte un renvoi `[n]` à une source nommée et datée, avec son URL. Pas de chiffre
+sans source, aucune estimation de la valeur ou du loyer du bien. Écrivez le résultat dans
+`marche.json`, à côté du dossier : `{"texte": "… [1] …", "sources": [{"titre": "…", "url": "https://…", "date": "AAAA-MM"}]}`,
+puis relancez le script : la rubrique « Marché locatif et immobilier » apparaît au rapport. Une
+note irrecevable est refusée avec la raison. Sans recherche web, passez cette étape ; en ligne de
+commande, `python -m immo_commun.marche --skill renta --commune "…"` le fait si une clé est configurée.
+
+### 6. Expliquer
 Lisez `sortie/resultat.json`. En cinq lignes : rendement brut et net, effort mensuel,
 impôt la première année, gain net et TRI à l'horizon, prix au m² face au quartier.
 Signalez les points d'attention du résultat (plafond du micro dépassé…). Proposez une ou deux
 variantes utiles (autre apport, autre régime, autre loyer) et relancez à chaque fois.
 
-### 5. Exporter
+### 7. Exporter
 ```bash
 cd scripts
 python -m immo_commun.rapport ../sortie/rapport.json --modele ../modeles/modele-defaut.yaml \

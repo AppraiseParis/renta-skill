@@ -1,5 +1,7 @@
 # Renta (skill)
 
+> Avant usage, lisez [l'avertissement](AVERTISSEMENT.md).
+
 Rentabilité d'un investissement locatif pour un particulier, à faire tourner dans Claude, ChatGPT ou en ligne de commande. C'est la version skill de renta.immo.
 
 On part d'une annonce ou de quelques chiffres : prix, loyer, crédit, charges. Le skill calcule le rendement brut et net, l'effort d'épargne mois par mois et l'impôt selon le régime choisi (micro-foncier, foncier réel, micro-BIC, LMNP au réel). Il projette ensuite l'impôt de plus-value et la revente année par année jusqu'au TRI. Il compare aussi le prix au m² aux ventes du quartier (DVF). L'étude sort en PDF ou en Excel.
@@ -40,13 +42,100 @@ cd scripts && python -m immo_commun.rapport ../sortie/rapport.json \
 
 Aucune clé d'API n'est nécessaire.
 
+## Choix des comparables
+
+Les ventes du quartier se comptent souvent par centaines. Le skill n'en garde que les 8 à 12 ventes les plus semblables au bien :
+
+1. Il écarte celles qui ne se comparent pas : vente de plus de 24 mois, surface hors de ± 15 %,
+   écart de plus d'une pièce, vente avec cave ou parking quand le bien n'en a pas, prix au m²
+   aberrant. En zone peu dense, les seuils passent à 36 mois et ± 30 %.
+2. Il note les autres de 0 à 100 selon la distance, la date, l'écart de surface, les pièces, et
+   l'étage quand il est connu (DVF ne le donne pas).
+3. Il garde les meilleures notes. S'il en manque, il élargit le rayon, puis l'ancienneté, puis la
+   surface, et l'écrit.
+
+Poids et seuils sont dans le barème, sous `selection:`, chacun avec sa justification. Le même
+dossier donne toujours la même sélection. L'étude donne la médiane des ventes retenues face au prix demandé. La liste, avec score et motif de chaque vente, est dans `comparables.json`.
+
+L'utilisateur peut écarter ou imposer une vente par son identifiant de mutation :
+
+```json
+"comparables_choix": {
+  "exclure": {"2025-1382686": "vente entre apparentés, acte consulté"},
+  "inclure": {"2026-607766": "même immeuble, même étage"},
+  "nombre": [10, 15]
+}
+```
+Le motif est facultatif, mais il figure au dossier s'il est donné.
+
+## Étude de marché
+
+Une note sur la commune ou le quartier (tension locative, évolution des loyers et des prix, vacance, projets qui pèsent sur la demande. Le modèle ne propose aucun loyer : le loyer reste le vôtre) peut s'ajouter au rapport, rubrique
+« Marché locatif et immobilier ». Chaque chiffre y renvoie à une source nommée, datée, avec son adresse
+web. La note n'entre pas dans le calcul et ne donne jamais la valeur du bien.
+
+Dans Claude ou ChatGPT, l'assistant la rédige avec la recherche web de l'hôte et l'écrit dans
+`marche.json`, à côté du dossier : `{"texte": "… [1] …", "sources": [{"titre", "url", "date"}]}`.
+En ligne de commande, depuis `scripts/` :
+
+```bash
+python -m immo_commun.marche --skill renta --commune "Paris 11e" --sortie ../marche.json
+```
+
+Sans clé d'API, la commande ne fait rien et affiche la consigne. Une note dont un chiffre n'a pas
+de source, ou qui estime le bien, est refusée. Sans `marche.json`, la rubrique est omise.
+
+## Modèle d'IA testé et politique d'usage
+
+La lecture des pièces a été testée en conditions réelles avec `google/gemini-3.5-flash-lite`,
+appelé par une clé OpenRouter, et `google/gemini-3.1-flash-lite` en secours. Pour l'étude de
+marché, nous conseillons le même modèle, avec `mistralai/mistral-medium-3.1` en secours. Sonar a
+été écarté parce qu'il ne figure pas au catalogue européen d'OpenRouter.
+
+La clé est facultative : dans Claude ou ChatGPT, le modèle de votre abonnement fait ce travail.
+En ligne de commande, chacun configure son propre fournisseur, compatible « chat completions ».
+Le code n'a aucune valeur par défaut et n'est lié à aucune clé ni à aucun compte de l'auteur :
+
+| Variable | Rôle |
+|---|---|
+| `IMMO_LLM_API_KEY` | votre clé ; sans elle, rien n'est appelé |
+| `IMMO_LLM_URL` | adresse de l'API, obligatoire dès qu'une clé est posée |
+| `IMMO_LLM_MODELE` | nom du modèle, obligatoire dès qu'une clé est posée |
+| `IMMO_LLM_OPTIONS` | objet JSON ajouté tel quel à la requête (paramètres propres au fournisseur) |
+| `IMMO_LLM_OPTIONS_MARCHE` | remplace le précédent pour l'étude de marché seule |
+
+Pour notre propre usage, nous demandons au fournisseur de ne pas collecter les données
+(`provider.data_collection = "deny"` : ni entraînement, ni journalisation) et de ne rien conserver
+(`provider.zdr = true`), et nous ne choisissons que des modèles du catalogue européen
+d'OpenRouter. Nous vous recommandons les mêmes réglages :
+
+```bash
+export IMMO_LLM_API_KEY="…"   # votre clé, jamais versionnée
+export IMMO_LLM_URL="https://openrouter.ai/api/v1/chat/completions"
+export IMMO_LLM_MODELE="google/gemini-3.5-flash-lite"
+export IMMO_LLM_OPTIONS='{"provider": {"data_collection": "deny", "zdr": true}}'
+# étude de marché : même politique, plus la recherche web
+export IMMO_LLM_OPTIONS_MARCHE='{"provider": {"data_collection": "deny", "zdr": true}, "plugins": [{"id": "web"}]}'
+```
+
+Nous utilisons l'adresse mondiale d'OpenRouter parce que l'adresse européenne,
+`eu.openrouter.ai`, est réservée à son offre Enterprise.
+
+## Choix techniques et leurs raisons
+
+- DVF interrogé par l'API publique de data.gouv.fr, sans téléchargement : seules les ventes du secteur du bien sont demandées, et les données sont celles du dernier millésime publié.
+- Moteur de calcul déterministe. L'IA lit et met en forme ; elle ne donne jamais de valeur. Le même dossier donne toujours le même résultat.
+- Comparables choisis par un score documenté, pas par l'IA : on sait pourquoi chaque vente est retenue ou écartée.
+- Barème YAML séparé du code, chaque coefficient avec sa plage et sa justification : il se relit et s'adapte sans programmer.
+- Export PDF et Excel, sans interface graphique : le skill tourne dans un assistant ou en ligne de commande, sans serveur à maintenir.
+
 ## Limites
 
 Simulation indicative : pas de quotient familial, report de déficit simplifié, résidence principale non traitée. Pour une SCI ou un cas complexe, voyez un comptable.
 
 ## Le socle commun
 
-`renta/scripts/immo_commun/` est partagé par les trois skills (Renta, AVM, Expertisia) et recopié à l'identique dans chacun pour qu'ils s'installent seuls. Il contient l'interrogation des ventes DVF, le géocodage, le chargement du barème YAML, la consigne de lecture des pièces, l'export PDF et Excel et l'envoi par e-mail. Sa version est dans `immo_commun/VERSION`. Une correction faite ici doit être reportée dans les deux autres dépôts.
+`renta/scripts/immo_commun/` est partagé par les trois skills (Renta, AVM, Expertisia) et recopié à l'identique dans chacun pour qu'ils s'installent seuls. Il contient l'interrogation des ventes DVF, le géocodage, le chargement du barème YAML, la consigne de lecture des pièces, l'export PDF et Excel et l'envoi par e-mail. Il porte aussi le choix des comparables (`selection.py`) et l'étude de marché (`marche.py`). Sa version est dans `immo_commun/VERSION`. Une correction faite ici doit être reportée dans les deux autres dépôts.
 
 ## Tests
 
@@ -58,4 +147,4 @@ Les tests tournent sur des ventes fictives et sans réseau. Ils passent aussi à
 
 ## Licence
 
-MIT, voir `LICENSE`.
+AGPL-3.0, voir `LICENSE`. Lisez aussi [l'avertissement](AVERTISSEMENT.md) : absence de garantie, responsabilité de l'utilisateur, données personnelles et obligations de la licence.
