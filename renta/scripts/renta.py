@@ -197,18 +197,22 @@ def comparer_dvf(p):
         g = geocoder(b["adresse"])
     if not g:
         return None
+    from immo_commun import selection as S
     an = dt.date.today().year
-    if p.get("dvf_fichiers"):  # lignes déjà obtenues par le MCP data.gouv.fr : pas d'appel réseau
-        c = D.comparables(D.lire(p["dvf_fichiers"]), b.get("type", "appartement"), g["lat"], g["lon"], 500,
-                          b.get("surface"))
-    else:  # API tabulaire data.gouv.fr, carré autour de l'adresse
-        c = D.rechercher(b.get("type", "appartement"), g["lat"], g["lon"], range(an - 3, an + 1), 500,
-                         surface=b.get("surface"))
-    tx = D.tendance_annuelle(c["retenues"])
+    choix = p.get("comparables_choix") or {}
+    bien = {**b, "lat": g["lat"], "lon": g["lon"]}
+    # lignes déjà obtenues par le MCP data.gouv.fr : pas d'appel réseau ; sinon API tabulaire
+    c = D.obtenir(bien, dt.date.today().isoformat(), p.get("comparables_fichier"), p.get("dvf_fichiers"), 500,
+                  range(an - 3, an + 1), S.config(nombre=choix.get("nombre")), choix)
+    tx = c.get("tendance_marche")
+    if tx is None:
+        tx = D.tendance_annuelle(c["retenues"])
     D.indexer(c["retenues"], tx or 0, dt.date.today().isoformat())
     st = D.statistiques(c["retenues"], "prix_m2_indexe")
     return {"n": st.get("n"), "mediane": st.get("mediane"), "q1": st.get("q1"), "q3": st.get("q3"),
-            "rayon_m": c["rayon_utilise_m"], "adresse": g["label"]}
+            "rayon_m": c["rayon_utilise_m"], "adresse": g["label"], "contexte_n": c.get("contexte", {}).get("n"),
+            "comparables": [{k: v.get(k) for k in ("id_mutation", "date", "adresse", "surface", "pieces", "prix_m2",
+                                                    "distance_m", "score", "motif")} for v in c["retenues"]]}
 
 
 def main(argv=None):
@@ -270,6 +274,13 @@ def main(argv=None):
             + " Source : DVF (DGFiP), data.gouv.fr."}]}
     if alertes:
         secs["alertes"] = {"titre": "Points d'attention", "blocs": [{"type": "liste", "elements": alertes}]}
+    from immo_commun import marche as M
+    try:  # étude de marché sourcée (marche.json), rubrique omise sans fichier
+        note = M.charger(M.chemin(a.projet, a.sortie, p.get("marche")))
+    except ValueError as e:
+        sys.exit(f"Étude de marché refusée : {e}")
+    if note:
+        secs["marche_locatif"] = M.rubrique(note, "renta")
     secs["avertissement"] = {"titre": "Avertissement", "blocs": [{"type": "texte", "texte": F["meta"]["avertissement"]}]}
     rapport = {"titre": p.get("titre") or "Étude de rentabilité locative", "sous_titre": b.get("adresse"),
                "date": dt.date.today().strftime("%d/%m/%Y"), "sections": secs}

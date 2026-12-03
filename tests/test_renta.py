@@ -48,5 +48,38 @@ class TestRenta(unittest.TestCase):
         self.assertTrue(alertes)
 
 
+
+class TestEtudeMarche(unittest.TestCase):
+    NOTE = {"texte": "La vacance locative atteint 6,2 % [1].",
+            "sources": [{"titre": "Recensement", "url": "https://exemple.org/c", "date": "2026-06"}]}
+
+    def lancer(self, marche=None):
+        import json
+        import subprocess
+        import tempfile
+        tmp = tempfile.mkdtemp()
+        with open(os.path.join(tmp, "projet.json"), "w", encoding="utf-8") as f:
+            json.dump(PROJET, f)
+        if marche is not None:
+            with open(os.path.join(tmp, "marche.json"), "w", encoding="utf-8") as f:
+                json.dump(marche, f)
+        r = subprocess.run([sys.executable, os.path.join(SKILL, "scripts", "renta.py"), os.path.join(tmp, "projet.json"),
+                            "--sortie", os.path.join(tmp, "s")], capture_output=True, text=True)
+        if r.returncode:
+            return r, None
+        with open(os.path.join(tmp, "s", "rapport.json"), encoding="utf-8") as f:
+            return r, json.load(f)
+
+    def test_rubrique_presente_ou_omise(self):
+        _, sans = self.lancer()
+        self.assertNotIn("marche_locatif", sans["sections"])
+        _, avec = self.lancer(self.NOTE)
+        self.assertEqual(avec["sections"]["marche_locatif"]["titre"], "Marché locatif et immobilier")
+
+    def test_note_sans_source_refusee(self):
+        r, _ = self.lancer({**self.NOTE, "sources": []})
+        self.assertNotEqual(r.returncode, 0)
+
+
 if __name__ == "__main__":
     unittest.main()
