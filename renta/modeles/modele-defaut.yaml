@@ -1,4 +1,4 @@
-# Trame du dossier de rentabilité. Rubriques (id) : synthese, projet, marche, marche_locatif, hypotheses,
+# Trame du dossier de rentabilité. Rubriques (id) : synthese, projet, marche, marche_locatif, donnees_publiques, hypotheses,
 # projection, alertes, avertissement.
 nom: Étude de rentabilité — modèle par défaut
 couverture:
@@ -8,6 +8,7 @@ sections:
   - id: projet
   - id: marche
   - id: marche_locatif
+  - id: donnees_publiques
   - id: hypotheses
   - id: projection
   - id: alertes

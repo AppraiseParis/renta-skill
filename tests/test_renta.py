@@ -70,6 +70,24 @@ class TestEtudeMarche(unittest.TestCase):
         with open(os.path.join(tmp, "s", "rapport.json"), encoding="utf-8") as f:
             return r, json.load(f)
 
+    def test_taxe_fonciere_estimee_et_zone_tendue(self):
+        pub = {"taxe_fonciere": {"etat": "ok", "valeur": 20.0, "detail": {}, "source": "DGFiP", "url": "https://exemple.org/tf",
+                                 "millesime": "exercice 2025", "consulte_le": "2026-12-01"},
+               "zonage_tlv": {"etat": "ok", "valeur": True, "detail": {"zonage": "Zone tendue"}, "source": "TLV",
+                              "url": "https://exemple.org/tlv", "millesime": "zonage en vigueur", "consulte_le": "2026-12-01"}}
+        p = {**PROJET, "bien": {"surface": 40, "type": "appartement"}, "location": dict(PROJET["location"]), "donnees_publiques": pub}
+        _, notes = renta.donnees_publiques(p, F, False)
+        self.assertEqual(p["location"]["taxe_fonciere"], 600)  # 40 m² × 150 € × 50 % × 20 %
+        self.assertIn("hors avis d'imposition", p["location"]["taxe_fonciere_estimation"])
+        self.assertTrue(any("zone tendue" in n for n in notes))
+        # un montant saisi n'est jamais remplacé
+        p2 = {**p, "location": {**PROJET["location"], "taxe_fonciere": 900}}
+        renta.donnees_publiques(p2, F, False)
+        self.assertEqual(p2["location"]["taxe_fonciere"], 900)
+        # sans données ni montant : le dossier le dit
+        _, n3 = renta.donnees_publiques({**PROJET, "location": dict(PROJET["location"])}, F, False)
+        self.assertTrue(any("compte pour zéro" in n for n in n3))
+
     def test_rubrique_presente_ou_omise(self):
         _, sans = self.lancer()
         self.assertNotIn("marche_locatif", sans["sections"])

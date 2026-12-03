@@ -37,6 +37,17 @@ regimes:
     quote_part_terrain: 0.15
     source: "CGI art. 39 C : l'amortissement ne peut créer de déficit, l'excédent est reporté sans limite de durée"
 
+taxe_fonciere_estimation:
+  # Sert seulement quand le projet ne donne pas la taxe foncière : le calcul l'estime alors et l'écrit
+  # « estimation, hors avis d'imposition ». L'avis de taxe foncière du vendeur fait toujours foi.
+  tarif_m2: {appartement: 150, maison: 130}
+  abattement: 0.50
+  justification: >
+    Base d'imposition ≈ surface × valeur locative cadastrale moyenne au m² (repère national d'un logement
+    ancien), diminuée de l'abattement légal de 50 % pour frais, multipliée par le taux global de taxe foncière
+    voté par la commune et l'intercommunalité. La valeur locative réelle du local peut s'en écarter beaucoup.
+  source: "CGI art. 1388 (abattement de 50 %) ; taux : DGFiP, fiscalité locale des particuliers (data.gouv.fr)"
+
 frais:
   notaire_ancien: {valeur: 0.075, source: "Droits de mutation et émoluments, ancien : 7 à 8 % du prix"}
   notaire_neuf: {valeur: 0.025, source: "Neuf (VEFA) : 2 à 3 %"}
