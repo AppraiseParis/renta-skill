@@ -81,6 +81,7 @@ python -m immo_commun.rapport ../sortie/rapport.json --modele ../modeles/modele-
 L'Excel contient le tableau année par année complet.
 
 ## Limites à dire
+- Logement seulement. Le script vérifie le type : studio, duplex, triplex, loft et souplex sont des appartements (loft et souplex marqués atypiques), pavillon et villa des maisons ; tout autre type est refusé avec le message « type non couvert par cette version ». Un immeuble de rapport s'étudie lot par lot.
 - Simulation indicative : pas de quotient familial, pas de suivi fin des déficits, résidence
   principale non traitée. Pour un montage en SCI ou un cas complexe, un comptable.
 - Les hypothèses de valorisation du bien et des loyers pèsent lourd sur le TRI : montrez-les.

@@ -284,6 +284,11 @@ def main(argv=None):
         p = json.load(f)
     with open(a.fiscalite, encoding="utf-8") as f:
         F = yaml.safe_load(f)
+    from immo_commun import types_bien as TB
+    try:  # le moteur calcule un logement ; un immeuble de rapport se traite lot par lot
+        TB.normaliser(p.setdefault("bien", {}))
+    except TB.TypeNonCouvert as e:
+        sys.exit(f"Projet refusé : {e}. Pour un immeuble de rapport, étudiez chaque lot séparément.")
     pub, notes_pub = donnees_publiques(p, F, a.donnees)
     ind, annees, alertes, H = calculer(p, F)
     alertes = sorted(set(alertes) | set(notes_pub))
