@@ -1,6 +1,66 @@
-# Renta (skill)
+<p align="center"><img src="docs/banniere.png" alt="Renta : pour les particuliers investisseurs" width="100%"></p>
+
+# Renta
+
+Renta calcule la rentabilité d'un investissement locatif en France, de l'annonce à la revente, avec la source de chaque règle fiscale.
 
 > Avant usage, lisez [l'avertissement](AVERTISSEMENT.md).
+
+## Pour qui
+
+Les particuliers qui préparent un achat locatif et veulent des chiffres vérifiables avant de voir leur banque ou leur comptable.
+
+## Ce que vous pouvez en faire
+
+- Partir d'une annonce ou de quelques chiffres (prix, loyer, crédit, charges) et obtenir le rendement brut et net.
+- Voir l'effort d'épargne mois par mois, crédit et impôt compris.
+- Comparer les régimes : micro-foncier, foncier réel, micro-BIC, LMNP au réel.
+- Projeter la revente année par année, impôt de plus-value compris, jusqu'au TRI.
+- Situer le prix au m² face aux ventes du quartier (DVF).
+- Sortir l'étude en PDF ou en Excel.
+
+## Installation
+
+Le dépôt est privé : il faut y avoir accès et que `git` sache s'identifier sur GitHub (`gh auth login` puis `gh auth setup-git`).
+
+**Claude Code, ce skill seul.** Dans une session :
+
+```
+/plugin marketplace add AppraiseParis/immo-skills
+/plugin install renta@immo-skills
+```
+
+**Claude Code, les trois skills d'un coup**, copiés dans `~/.claude/skills/` (macOS, Linux) :
+
+```bash
+gh api repos/AppraiseParis/immo-skills/contents/installer.sh -H "Accept: application/vnd.github.raw" | bash
+```
+
+Sous Windows, dans PowerShell :
+
+```powershell
+gh api repos/AppraiseParis/immo-skills/contents/installer.ps1 -H "Accept: application/vnd.github.raw" | Out-String | Invoke-Expression
+```
+
+Relancer la même commande met les skills à jour sans toucher à vos fichiers propres (barème, modèle, marque, sources).
+
+**Claude (application web ou de bureau) et ChatGPT.** Ces plateformes n'ont pas d'installation en une commande. Téléchargez `renta.zip` dans la dernière [release](https://github.com/AppraiseParis/renta-skill/releases) (ou produisez-le avec `bash outils/empaqueter.sh`), puis ajoutez-le dans Réglages, Capacités, Skills. ChatGPT lit le même format `SKILL.md` et importe le même `.zip`.
+
+## La famille de skills
+
+| Skill | Pour qui | Ce qu'il fait | Dépôt |
+|---|---|---|---|
+| Renta | particuliers investisseurs | rentabilité locative, impôt, revente, TRI | [AppraiseParis/renta-skill](https://github.com/AppraiseParis/renta-skill) |
+| AVM | agents et mandataires | avis de valeur d'un appartement ou d'une maison | [AppraiseParis/avm-skill](https://github.com/AppraiseParis/avm-skill) |
+| Expertisia | experts, notaires et fiscalistes | expertise en valeur vénale, onze types de biens | [AppraiseParis/expertisia-skill](https://github.com/AppraiseParis/expertisia-skill) |
+
+Les trois s'installent d'un coup depuis [AppraiseParis/immo-skills](https://github.com/AppraiseParis/immo-skills).
+
+## Auteur
+
+Anthony Aouate, expert immobilier, cabinet [Appraise Paris](https://www.appraiseparis.com). Pour le joindre, passez par le formulaire de contact du site.
+
+## En détail
 
 Rentabilité d'un investissement locatif pour un particulier, à faire tourner dans Claude, ChatGPT ou en ligne de commande. C'est la version skill de renta.immo.
 
@@ -18,15 +78,7 @@ Les règles fiscales sont dans `bareme/fiscalite.yaml`, avec leur date et leur s
 | `modeles/` | trame de l'étude |
 | `exemples/projet-exemple.json` | un projet pour essayer |
 
-## Installer le skill
-
-Le dossier `renta/` est le skill : un fichier `SKILL.md`, des scripts Python et des fichiers YAML. Il s'installe tel quel.
-
-Dans Claude (application web ou de bureau) : compressez le dossier `renta/` en `.zip` (ou lancez `bash outils/empaqueter.sh`, qui produit `dist/renta.zip`), puis ajoutez-le dans Réglages, Capacités, Skills.
-
-Dans Claude Code : copiez le dossier dans `~/.claude/skills/` (pour tous vos projets) ou dans `.claude/skills/` d'un projet.
-
-Dans ChatGPT : le format `SKILL.md` est le même, importez le même `.zip`.
+## Ligne de commande et données DVF
 
 Les ventes DVF ne sont jamais téléchargées. Le script interroge l'API de data.gouv.fr et ne demande que les ventes du secteur du bien, année par année. Quand l'environnement d'exécution n'a pas accès à internet (c'est le cas de ChatGPT), l'assistant passe par le serveur MCP public de data.gouv.fr (`https://mcp.data.gouv.fr/mcp`), à ajouter comme connecteur. La marche à suivre est dans `renta/references/dvf.md`.
 

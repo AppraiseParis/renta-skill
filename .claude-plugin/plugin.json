@@ -1,0 +1,15 @@
+{
+  "name": "renta",
+  "version": "1.0.0",
+  "description": "Rentabilité d'un investissement locatif en France pour un particulier : rendement, impôt, revente, TRI.",
+  "author": {
+    "name": "Anthony Aouate",
+    "url": "https://www.appraiseparis.com"
+  },
+  "homepage": "https://github.com/AppraiseParis/renta-skill",
+  "repository": "https://github.com/AppraiseParis/renta-skill",
+  "license": "AGPL-3.0-only",
+  "skills": [
+    "./renta"
+  ]
+}
