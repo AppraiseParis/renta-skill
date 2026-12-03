@@ -46,8 +46,9 @@ dans `references/dvf.md`, puis ajoutez `"dvf_fichiers": [...]` au projet et `lat
 `--donnees` ajoute les données publiques de la commune, chacune avec sa source : taux de taxe
 foncière, zone tendue, loyer d'annonce, DPE publié à l'adresse, vacance, population, ventes, IRL.
 Si l'utilisateur n'a pas donné la taxe foncière, elle est estimée et écrite « estimation, hors avis
-d'imposition » : demandez-lui l'avis du vendeur. En zone tendue, le dossier signale l'encadrement
-possible des loyers. Le loyer d'annonce reste une référence : le loyer du calcul est celui de
+d'imposition » : demandez-lui l'avis du vendeur. À Paris, le dossier compare le loyer saisi au
+loyer de référence majoré du quartier et alerte s'il le dépasse ; dans les autres communes
+encadrées, il rappelle de vérifier le plafond. Le loyer d'annonce reste une référence : le loyer du calcul est celui de
 l'utilisateur, ne lui en proposez pas d'autre.
 
 ### 4. Vérifier les comparables

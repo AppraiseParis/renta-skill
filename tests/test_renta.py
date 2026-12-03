@@ -80,6 +80,11 @@ class TestEtudeMarche(unittest.TestCase):
         self.assertEqual(p["location"]["taxe_fonciere"], 600)  # 40 m² × 150 € × 50 % × 20 %
         self.assertIn("hors avis d'imposition", p["location"]["taxe_fonciere_estimation"])
         self.assertTrue(any("zone tendue" in n for n in notes))
+        p3 = {**p, "location": dict(PROJET["location"], loyer_mensuel_hc=1300), "donnees_publiques": {**pub, "encadrement": {
+            "etat": "ok", "valeur": True, "detail": {"plafond": 30.0, "quartier": "Q", "territoire": "Paris"}, "source": "Paris",
+            "url": "https://exemple.org/enc", "millesime": "arrêté 2025", "consulte_le": "2026-12-01"}}}
+        _, n4 = renta.donnees_publiques(p3, F, False)
+        self.assertTrue(any("loyer légal plafonne à 1 200" in n for n in n4), n4)
         # un montant saisi n'est jamais remplacé
         p2 = {**p, "location": {**PROJET["location"], "taxe_fonciere": 900}}
         renta.donnees_publiques(p2, F, False)
