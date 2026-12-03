@@ -1,0 +1,276 @@
+#!/usr/bin/env python3
+"""Rentabilité d'un investissement locatif : rendements, cash-flow, impôt, revente, TRI.
+
+  python scripts/renta.py projet.json [--sortie sortie/] [--dvf]
+
+Entrée : projet.json (voir exemples/projet-exemple.json). Sorties dans --sortie :
+  resultat.json  indicateurs et tableau année par année
+  rapport.json   contenu du dossier, à mettre en forme avec immo_commun.rapport
+
+--dvf compare le prix au m² aux ventes publiées autour de l'adresse (réseau requis).
+Tous les chiffres sortent d'ici ; le modèle de langage explique, il ne calcule pas.
+"""
+import argparse
+import datetime as dt
+import json
+import os
+import sys
+
+ICI = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, ICI)
+RACINE = os.path.dirname(ICI)
+
+import yaml  # noqa: E402
+
+from immo_commun.rapport import euros, nombre, pct  # noqa: E402
+
+
+def mensualite(capital, taux_annuel, mois):
+    r = taux_annuel / 12
+    return capital / mois if r == 0 else capital * r / (1 - (1 + r) ** -mois)
+
+
+def tri(flux):
+    """Taux de rendement interne annuel (dichotomie ; None si pas de changement de signe)."""
+    def van(t):
+        return sum(f / (1 + t) ** i for i, f in enumerate(flux))
+    lo, hi = -0.99, 1.0
+    if van(lo) * van(hi) > 0:
+        return None
+    for _ in range(200):
+        m = (lo + hi) / 2
+        if van(lo) * van(m) <= 0:
+            hi = m
+        else:
+            lo = m
+    return round((lo + hi) / 2, 5)
+
+
+def appreciation(annee, a):
+    f = 1.0
+    for y in range(1, annee + 1):
+        f *= 1 + (a["ct"] if y <= 3 else a["mt"] if y <= 10 else a["lt"])
+    return f
+
+
+def impot_plus_value(F, prix_vente, prix, frais_notaire, travaux, meubles, amort_cumul, annees, regime):
+    pv = F["plus_value"]
+    frais_acq = max(frais_notaire, prix * F["frais"]["forfait_acquisition_pv"]["valeur"])
+    ft = F["frais"]["forfait_travaux_pv"]
+    trav = max(travaux, prix * ft["valeur"] if annees > ft["apres_annees"] else 0)
+    reint = amort_cumul if (regime == "lmnp_reel" and pv["reintegration_amortissements_lmnp"]) else 0
+    brute = max(0.0, prix_vente - prix - frais_acq - trav - meubles + reint)
+    d = int(annees)
+    ab_ir = 0 if d < 6 else min(1.0, (min(d, 21) - 5) * pv["abattement_ir"]["de_6_a_21"] + (pv["abattement_ir"]["annee_22"] if d >= 22 else 0))
+    if d >= 22:
+        ab_ir = 1.0
+    a = pv["abattement_ps"]
+    ab_ps = 0 if d < 6 else (min(d, 21) - 5) * a["de_6_a_21"] + (a["annee_22"] if d >= 22 else 0) + max(0, min(d, 30) - 22) * a["de_23_a_30"]
+    ab_ps = 1.0 if d >= 30 else min(1.0, ab_ps)
+    imp_ir, imp_ps = brute * (1 - ab_ir), brute * (1 - ab_ps)
+    surtaxe = 0
+    for seuil, t in pv["surtaxe"]:
+        if imp_ir > seuil:
+            surtaxe = imp_ir * t
+    impot = imp_ir * pv["taux_ir"] + imp_ps * F["prelevements_sociaux"]["plus_value"]["valeur"] + surtaxe
+    return {"brute": round(brute), "abattement_ir": round(ab_ir, 4), "abattement_ps": round(ab_ps, 4),
+            "impot": round(impot), "surtaxe": round(surtaxe), "amortissements_reintegres": round(reint)}
+
+
+def calculer(p, F):
+    H = {**F["hypotheses_defaut"], **(p.get("projection") or {})}
+    H["appreciation"] = {**F["hypotheses_defaut"]["appreciation"], **((p.get("projection") or {}).get("appreciation") or {})}
+    A, Fi, L, X = p["achat"], p["financement"], p["location"], p.get("fiscalite", {})
+    prix = A["prix"]
+    fn = A.get("frais_notaire")
+    if fn is None:
+        fn = prix * F["frais"]["notaire_neuf" if A.get("neuf") else "notaire_ancien"]["valeur"]
+    travaux, meubles = A.get("travaux", 0), A.get("meubles", 0)
+    frais_banque = Fi.get("frais_dossier_garantie", 0)
+    cout_total = prix + fn + travaux + meubles + A.get("frais_agence", 0) + frais_banque
+    apport = Fi.get("apport", 0)
+    emprunt = max(0, cout_total - apport)
+    n = int(Fi.get("duree_ans", 20) * 12)
+    m = mensualite(emprunt, Fi.get("taux", 0.035), n) if emprunt else 0
+    assur_m = emprunt * Fi.get("assurance_taux", 0.003) / 12
+    regime = X.get("regime", "foncier_micro")
+    R = F["regimes"][regime]
+    tmi = X.get("tmi", 0.30)
+    ps = F["prelevements_sociaux"]["lmnp" if regime.startswith("lmnp") else "foncier"]["valeur"]
+    horizon = int(H.get("horizon", 20))
+
+    vacance = L["vacance_mois"] if L.get("vacance_mois") is not None else H["vacance_mois"]
+    loyer0 = L["loyer_mensuel_hc"] * (12 - vacance)
+    charges0 = (L.get("charges_copro_non_recup_an", 0) + L.get("taxe_fonciere", 0) + L.get("assurance_pno", 0)
+                + L["loyer_mensuel_hc"] * 12 * (L.get("gestion_pct", 0) + L.get("entretien_pct", H["entretien_pct_loyer"])))
+    crd, r_m = emprunt, Fi.get("taux", 0.035) / 12
+    terrain = X.get("quote_part_terrain", F["regimes"]["lmnp_reel"]["quote_part_terrain"])
+    am_bati_an = (prix + fn + travaux) * (1 - terrain) / F["regimes"]["lmnp_reel"]["duree_amortissement_bati"]
+    am_meub_an = meubles / F["regimes"]["lmnp_reel"]["duree_amortissement_meubles"]
+    report_amort = report_deficit = 0.0
+    amort_cumul = 0.0
+    annees, flux_tresorerie = [], []
+    alertes = []
+    for y in range(1, horizon + 1):
+        loyer = loyer0 * (1 + H["revalorisation_loyer"]) ** (y - 1)
+        charges = charges0 * (1 + H["inflation_charges"]) ** (y - 1)
+        interets = capital = 0.0
+        for _ in range(12):
+            if crd > 0.01 and (y - 1) * 12 + _ < n:
+                i = crd * r_m
+                interets += i
+                capital += m - i
+                crd -= m - i
+        assur = assur_m * 12 if (y - 1) * 12 < n else 0
+        frais_y1 = frais_banque if y == 1 else 0
+        # impôt sur le revenu locatif
+        base = 0.0
+        if regime in ("foncier_micro", "lmnp_micro"):
+            if loyer > R["plafond_loyers"]:
+                alertes.append(f"Année {y} : loyers au-dessus du plafond du {R['libelle']} ({nombre(R['plafond_loyers'])} €) — le réel s'impose.")
+            base = loyer * (1 - R["abattement"])
+            impot = base * (tmi + ps)
+        elif regime == "foncier_reel":
+            res_hors_int = loyer - charges - assur - frais_y1
+            res = res_hors_int - interets
+            if res >= 0:
+                imputable = min(report_deficit, res)
+                report_deficit -= imputable
+                base = res - imputable
+                impot = base * (tmi + ps)
+            else:
+                # part hors intérêts imputable sur le revenu global (plafond), le reste reporté
+                deficit_global = min(R["deficit_imputable_revenu_global"], max(0, -res_hors_int))
+                report_deficit += -res - deficit_global
+                impot = -deficit_global * tmi
+                base = res
+        elif regime == "lmnp_reel":
+            res = loyer - charges - interets - assur - frais_y1
+            dispo = am_bati_an + (am_meub_an if y <= F["regimes"]["lmnp_reel"]["duree_amortissement_meubles"] else 0) + report_amort
+            if y > F["regimes"]["lmnp_reel"]["duree_amortissement_bati"]:
+                dispo = report_amort
+            if res > 0:
+                util = min(dispo, res)
+                report_amort = dispo - util
+                amort_cumul += util
+                base = res - util
+            else:
+                report_amort = dispo
+                base = res
+            impot = max(0, base) * (tmi + ps)
+        else:
+            raise ValueError(f"Régime inconnu : {regime}")
+        cf = loyer - charges - m * 12 * (1 if (y - 1) * 12 < n else 0) - assur - impot  # frais de banque : financés par le prêt
+        valeur = prix * appreciation(y, H["appreciation"])
+        pv = impot_plus_value(F, valeur, prix, fn, travaux, meubles, amort_cumul, y, regime)
+        revente_nette = valeur * (1 - H["frais_vente"]) - max(0, crd) - pv["impot"]
+        flux_tresorerie.append(cf)
+        t = tri([-apport] + flux_tresorerie[:-1] + [cf + revente_nette])
+        annees.append({"annee": y, "loyers": round(loyer), "charges": round(charges), "interets": round(interets),
+                       "assurance": round(assur), "impot": round(impot), "base_imposable": round(base),
+                       "cash_flow": round(cf), "capital_restant": round(max(0, crd)), "valeur_bien": round(valeur),
+                       "impot_plus_value": pv["impot"], "revente_nette": round(revente_nette),
+                       "gain_net": round(sum(flux_tresorerie) + revente_nette - apport), "tri": t})
+    a1 = annees[0]
+    surface = (p.get("bien") or {}).get("surface")
+    ind = {
+        "cout_total": round(cout_total), "emprunt": round(emprunt), "mensualite": round(m), "assurance_mensuelle": round(assur_m),
+        "rendement_brut": round(L["loyer_mensuel_hc"] * 12 / prix, 4),
+        "rendement_net": round((a1["loyers"] - a1["charges"]) / cout_total, 4),
+        "rendement_net_net": round((a1["loyers"] - a1["charges"] - a1["impot"]) / cout_total, 4),
+        "cash_flow_mensuel_an1": round(a1["cash_flow"] / 12),
+        "tri_horizon": annees[-1]["tri"], "gain_net_horizon": annees[-1]["gain_net"],
+        "meilleure_annee_sortie": max(annees, key=lambda x: x["tri"] if x["tri"] is not None else -9)["annee"],
+        "prix_m2": round(prix / surface) if surface else None,
+        "regime": R["libelle"], "taux_marginal": tmi, "prelevements_sociaux": ps, "horizon": horizon,
+    }
+    return ind, annees, sorted(set(alertes)), H
+
+
+def comparer_dvf(p):
+    from immo_commun import dvf as D
+    from immo_commun.geocode import geocoder
+    b = p["bien"]
+    g = geocoder(b["adresse"])
+    if not g:
+        return None
+    an = dt.date.today().year
+    lignes = D.charger([g["code_commune"]], range(an - 3, an + 1))
+    c = D.comparables(lignes, b.get("type", "appartement"), g["lat"], g["lon"], 500, b.get("surface"))
+    tx = D.tendance_annuelle(c["retenues"])
+    D.indexer(c["retenues"], tx or 0, dt.date.today().isoformat())
+    st = D.statistiques(c["retenues"], "prix_m2_indexe")
+    return {"n": st.get("n"), "mediane": st.get("mediane"), "q1": st.get("q1"), "q3": st.get("q3"),
+            "rayon_m": c["rayon_utilise_m"], "adresse": g["label"]}
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Rentabilité locative")
+    ap.add_argument("projet")
+    ap.add_argument("--sortie", default="sortie")
+    ap.add_argument("--fiscalite", default=os.path.join(RACINE, "bareme", "fiscalite.yaml"))
+    ap.add_argument("--dvf", action="store_true", help="comparer le prix aux ventes DVF du quartier")
+    a = ap.parse_args(argv)
+    os.makedirs(a.sortie, exist_ok=True)
+    with open(a.projet, encoding="utf-8") as f:
+        p = json.load(f)
+    with open(a.fiscalite, encoding="utf-8") as f:
+        F = yaml.safe_load(f)
+    ind, annees, alertes, H = calculer(p, F)
+    marche = comparer_dvf(p) if a.dvf and (p.get("bien") or {}).get("adresse") else p.get("marche")
+    with open(os.path.join(a.sortie, "resultat.json"), "w", encoding="utf-8") as f:
+        json.dump({"indicateurs": ind, "annees": annees, "alertes": alertes, "marche": marche}, f, ensure_ascii=False, indent=1)
+
+    b = p.get("bien") or {}
+    cles = [["Coût total de l'opération", euros(ind["cout_total"])], ["Emprunt", euros(ind["emprunt"])],
+            ["Mensualité (hors assurance)", euros(ind["mensualite"])],
+            ["Rendement brut", pct(ind["rendement_brut"], 2, False)], ["Rendement net de charges", pct(ind["rendement_net"], 2, False)],
+            ["Rendement net après impôt (an 1)", pct(ind["rendement_net_net"], 2, False)],
+            ["Cash-flow mensuel (an 1)", euros(ind["cash_flow_mensuel_an1"])],
+            [f"TRI à {ind['horizon']} ans", pct(ind["tri_horizon"], 1, False) if ind["tri_horizon"] is not None else "—"],
+            [f"Enrichissement net à {ind['horizon']} ans", euros(ind["gain_net_horizon"])],
+            ["Meilleure année de revente (TRI)", f"année {ind['meilleure_annee_sortie']}"]]
+    hyp = [["Régime fiscal", ind["regime"]], ["Taux marginal d'imposition", pct(ind["taux_marginal"], 0, False)],
+           ["Prélèvements sociaux", pct(ind["prelevements_sociaux"], 1, False)],
+           ["Valorisation du bien (an 1-3 / 4-10 / 11+)", " / ".join(pct(H["appreciation"][k], 1) for k in ("ct", "mt", "lt"))],
+           ["Revalorisation des loyers", pct(H["revalorisation_loyer"], 1) + " par an"],
+           ["Hausse des charges", pct(H["inflation_charges"], 1) + " par an"], ["Frais de revente", pct(H["frais_vente"], 1, False)]]
+    tab = {"type": "tableau", "colonnes": ["An", "Loyers", "Charges", "Intérêts", "Impôt", "Cash-flow", "Capital dû", "Revente nette", "TRI"],
+           "lignes": [[str(x["annee"]), nombre(x["loyers"]), nombre(x["charges"]), nombre(x["interets"]), nombre(x["impot"]),
+                       nombre(x["cash_flow"]), nombre(x["capital_restant"]), nombre(x["revente_nette"]),
+                       pct(x["tri"], 1, False) if x["tri"] is not None else "—"] for x in annees],
+           "brut": [[x["annee"], x["loyers"], x["charges"], x["interets"], x["impot"], x["cash_flow"], x["capital_restant"],
+                     x["revente_nette"], x["tri"]] for x in annees],
+           "note": "Revente nette = valeur estimée − frais de vente − capital restant dû − impôt de plus-value. Montants en euros."}
+    secs = {
+        "synthese": {"titre": "Les chiffres clés", "blocs": [{"type": "cles", "paires": cles}]},
+        "projet": {"titre": "Le projet", "blocs": [{"type": "cles", "paires": [x for x in [
+            ["Adresse", b.get("adresse")], ["Surface", f"{nombre(b['surface'], 1)} m²" if b.get("surface") else None],
+            ["Prix", euros(p["achat"]["prix"])], ["Prix au m²", f"{nombre(ind['prix_m2'])} €/m²" if ind["prix_m2"] else None],
+            ["Travaux", euros(p["achat"].get("travaux", 0))], ["Loyer mensuel hors charges", euros(p["location"]["loyer_mensuel_hc"])],
+            ["Apport", euros(p["financement"].get("apport", 0))],
+            ["Crédit", f"{pct(p['financement'].get('taux', 0.035), 2, False)} sur {p['financement'].get('duree_ans', 20)} ans"]] if x[1]]}]},
+        "hypotheses": {"titre": "Hypothèses", "blocs": [{"type": "cles", "paires": hyp}]},
+        "projection": {"titre": "Année par année", "blocs": [tab]},
+    }
+    if marche and marche.get("n"):
+        ecart = ind["prix_m2"] / marche["mediane"] - 1 if ind["prix_m2"] else None
+        secs["marche"] = {"titre": "Le prix face au marché", "blocs": [{"type": "texte", "texte":
+            f"{marche['n']} ventes comparables à moins de {marche['rayon_m']} m : médiane {nombre(marche['mediane'])} €/m² "
+            f"(la moitié entre {nombre(marche['q1'])} et {nombre(marche['q3'])} €/m²)."
+            + (f" Le prix demandé est {'au-dessus' if ecart > 0 else 'en dessous'} de la médiane de {pct(abs(ecart), 0, False)}." if ecart is not None else "")
+            + " Source : DVF (DGFiP), data.gouv.fr."}]}
+    if alertes:
+        secs["alertes"] = {"titre": "Points d'attention", "blocs": [{"type": "liste", "elements": alertes}]}
+    secs["avertissement"] = {"titre": "Avertissement", "blocs": [{"type": "texte", "texte": F["meta"]["avertissement"]}]}
+    rapport = {"titre": p.get("titre") or "Étude de rentabilité locative", "sous_titre": b.get("adresse"),
+               "date": dt.date.today().strftime("%d/%m/%Y"), "sections": secs}
+    with open(os.path.join(a.sortie, "rapport.json"), "w", encoding="utf-8") as f:
+        json.dump(rapport, f, ensure_ascii=False, indent=1)
+    tri_txt = pct(ind["tri_horizon"], 1, False) if ind["tri_horizon"] is not None else "—"
+    print(f"Rendement brut {pct(ind['rendement_brut'], 2, False)}, net {pct(ind['rendement_net'], 2, False)}, "
+          f"cash-flow {euros(ind['cash_flow_mensuel_an1'])}/mois, TRI {ind['horizon']} ans {tri_txt} → {a.sortie}/rapport.json")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,67 @@
+# Paramètres fiscaux et financiers de Renta — séparés du code, datés et sourcés.
+# Mettez-les à jour à chaque loi de finances ; le calcul les relit à chaque lancement.
+# Ce sont des simplifications d'investisseur particulier : cas complexes → un comptable.
+
+meta:
+  version: "2026.12"
+  date: 2026-12-03
+  avertissement: >
+    Approximation pédagogique, pas un conseil fiscal. Le calcul ne suit pas ligne à ligne la
+    déclaration (pas de report de déficit de plus de dix ans, pas de quotient familial).
+
+prelevements_sociaux:
+  foncier: {valeur: 0.172, source: "Revenus fonciers (location nue) : 17,2 %, inchangés par la LFSS 2026"}
+  lmnp: {valeur: 0.186, source: "LFSS 2026 (loi n° 2025-1403), art. 12 : CSG portée à 10,6 % sur les revenus du patrimoine, dont les bénéfices LMNP non professionnels — revenus perçus à partir de 2025"}
+  plus_value: {valeur: 0.172, source: "Plus-values immobilières des particuliers : 17,2 %, hors hausse de la LFSS 2026"}
+
+regimes:
+  foncier_micro:
+    libelle: Micro-foncier (location nue)
+    abattement: 0.30
+    plafond_loyers: 15000
+    source: "CGI art. 32"
+  foncier_reel:
+    libelle: Foncier réel (location nue)
+    deficit_imputable_revenu_global: 10700
+    report_annees: 10
+    source: "CGI art. 156-I-3° ; plafond de 10 700 € (les intérêts d'emprunt ne s'imputent que sur les revenus fonciers)"
+  lmnp_micro:
+    libelle: Micro-BIC (location meublée longue durée)
+    abattement: 0.50
+    plafond_loyers: 77700
+    source: "CGI art. 50-0, location meublée hors tourisme (loi Le Meur du 19/11/2024 pour le tourisme non classé : 30 % et 15 000 €)"
+  lmnp_reel:
+    libelle: LMNP au réel (location meublée)
+    duree_amortissement_bati: 30
+    duree_amortissement_meubles: 7
+    quote_part_terrain: 0.15
+    source: "CGI art. 39 C : l'amortissement ne peut créer de déficit, l'excédent est reporté sans limite de durée"
+
+frais:
+  notaire_ancien: {valeur: 0.075, source: "Droits de mutation et émoluments, ancien : 7 à 8 % du prix"}
+  notaire_neuf: {valeur: 0.025, source: "Neuf (VEFA) : 2 à 3 %"}
+  forfait_acquisition_pv: {valeur: 0.075, source: "CGI art. 150 VB II 3° : forfait de 7,5 % du prix si plus favorable que les frais réels"}
+  forfait_travaux_pv: {valeur: 0.15, apres_annees: 5, source: "CGI art. 150 VB II 4° : forfait de 15 % du prix après cinq ans de détention, sans justificatif"}
+
+plus_value:
+  taux_ir: 0.19
+  abattement_ir: {de_6_a_21: 0.06, annee_22: 0.04}
+  abattement_ps: {de_6_a_21: 0.0165, annee_22: 0.016, de_23_a_30: 0.09}
+  surtaxe:
+    # [seuil de plus-value imposable, taux] — sans le lissage entre tranches (approximation prudente)
+    - [50000, 0.02]
+    - [100000, 0.03]
+    - [150000, 0.04]
+    - [200000, 0.05]
+    - [250000, 0.06]
+  reintegration_amortissements_lmnp: true
+  source: "CGI art. 150 U, 150 VB, 150 VC, 1609 nonies G ; LF 2025 : amortissements LMNP réintégrés pour les cessions depuis le 15/02/2025"
+
+hypotheses_defaut:
+  appreciation: {ct: 0.0, mt: 0.015, lt: 0.02}   # années 1-3, 4-10, 11 et plus
+  revalorisation_loyer: 0.015
+  inflation_charges: 0.02
+  frais_vente: 0.05
+  vacance_mois: 0.5
+  entretien_pct_loyer: 0.03
+  source: "Hypothèses prudentes de Renta ; à remplacer par vos chiffres"
