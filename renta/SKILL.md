@@ -38,7 +38,10 @@ comparables ou l'observatoire des loyers de la ville.
 pip install -r requirements.txt
 python scripts/renta.py projet.json --sortie sortie/ --dvf
 ```
-`--dvf` compare le prix au m² aux ventes du quartier (réseau requis ; à omettre dans ChatGPT).
+`--dvf` compare le prix au m² aux ventes du quartier. Les ventes ne sont pas téléchargées : le
+script interroge l'API de data.gouv.fr autour de l'adresse. Sans accès réseau (ChatGPT), omettez
+`--dvf` : si le MCP public de data.gouv.fr est connecté, récupérez les ventes comme indiqué
+dans `references/dvf.md`, puis ajoutez `"dvf_fichiers": [...]` au projet et `lat`, `lon` dans `bien`.
 
 ### 4. Expliquer
 Lisez `sortie/resultat.json`. En cinq lignes : rendement brut et net, effort mensuel,

@@ -191,12 +191,19 @@ def comparer_dvf(p):
     from immo_commun import dvf as D
     from immo_commun.geocode import geocoder
     b = p["bien"]
-    g = geocoder(b["adresse"])
+    if b.get("lat") is not None and b.get("lon") is not None:
+        g = {"lat": b["lat"], "lon": b["lon"], "label": b.get("adresse", "")}
+    else:
+        g = geocoder(b["adresse"])
     if not g:
         return None
     an = dt.date.today().year
-    lignes = D.charger([g["code_commune"]], range(an - 3, an + 1))
-    c = D.comparables(lignes, b.get("type", "appartement"), g["lat"], g["lon"], 500, b.get("surface"))
+    if p.get("dvf_fichiers"):  # lignes déjà obtenues par le MCP data.gouv.fr : pas d'appel réseau
+        c = D.comparables(D.lire(p["dvf_fichiers"]), b.get("type", "appartement"), g["lat"], g["lon"], 500,
+                          b.get("surface"))
+    else:  # API tabulaire data.gouv.fr, carré autour de l'adresse
+        c = D.rechercher(b.get("type", "appartement"), g["lat"], g["lon"], range(an - 3, an + 1), 500,
+                         surface=b.get("surface"))
     tx = D.tendance_annuelle(c["retenues"])
     D.indexer(c["retenues"], tx or 0, dt.date.today().isoformat())
     st = D.statistiques(c["retenues"], "prix_m2_indexe")
@@ -217,7 +224,8 @@ def main(argv=None):
     with open(a.fiscalite, encoding="utf-8") as f:
         F = yaml.safe_load(f)
     ind, annees, alertes, H = calculer(p, F)
-    marche = comparer_dvf(p) if a.dvf and (p.get("bien") or {}).get("adresse") else p.get("marche")
+    avec_dvf = a.dvf or p.get("dvf_fichiers")
+    marche = comparer_dvf(p) if avec_dvf and (p.get("bien") or {}).get("adresse") else p.get("marche")
     with open(os.path.join(a.sortie, "resultat.json"), "w", encoding="utf-8") as f:
         json.dump({"indicateurs": ind, "annees": annees, "alertes": alertes, "marche": marche}, f, ensure_ascii=False, indent=1)
 
