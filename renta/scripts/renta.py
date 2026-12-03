@@ -230,6 +230,7 @@ def donnees_publiques(p, F, interroger):
             g = geocoder(bien["adresse"])
             if g:
                 bien.update(lat=g["lat"], lon=g["lon"], code_commune=g["code_commune"], adresse_normalisee=g["label"])
+        bien.setdefault("meuble", str((p.get("fiscalite") or {}).get("regime", "")).startswith("lmnp"))
         pub = DP.collecter(bien, "renta")
     pub = pub or {}
     notes = []
@@ -248,9 +249,20 @@ def donnees_publiques(p, F, interroger):
             notes.append("Taxe foncière non saisie et non estimée : elle compte pour zéro dans le calcul.")
     tlv = pub.get("zonage_tlv") or {}
     if tlv.get("etat") == "ok" and tlv["valeur"]:
-        notes.append("Commune en zone tendue (zonage TLV) : le loyer de relocation est encadré dans son évolution, et un "
-                     "encadrement du niveau des loyers peut s'y appliquer sur arrêté. Vérifiez le loyer de référence auprès "
-                     "de la préfecture ou de la commune ; ces loyers de référence ne sont pas repris ici.")
+        notes.append("Commune en zone tendue (zonage TLV) : à la relocation, le loyer ne peut pas augmenter librement "
+                     "(décret annuel d'encadrement de l'évolution des loyers).")
+    enc = pub.get("encadrement") or {}
+    if enc.get("etat") == "ok" and enc["valeur"]:
+        plaf = enc["detail"].get("plafond")
+        if plaf and b.get("surface") and L.get("loyer_mensuel_hc"):
+            m2 = L["loyer_mensuel_hc"] / b["surface"]
+            if m2 > plaf:
+                notes.append(f"Loyer de {nombre(m2, 1)} €/m² au-dessus du loyer de référence majoré ({nombre(plaf, 1)} €/m², "
+                             f"quartier {enc['detail'].get('quartier')}, {enc['millesime']}) : sans complément de loyer justifié, "
+                             f"le loyer légal plafonne à {euros(round(plaf * b['surface']))} par mois hors charges.")
+        elif not plaf:
+            notes.append(f"Commune soumise à l'encadrement du niveau des loyers ({enc['detail'].get('territoire')}) : "
+                         "vérifiez que le loyer saisi ne dépasse pas le loyer de référence majoré.")
     d = pub.get("dpe") or {}
     if not b.get("dpe") and d.get("etat") == "ok" and str(d["valeur"]).upper() in ("F", "G"):
         notes.append(f"Un DPE classé {d['valeur']} est publié à cette adresse (n° {d['detail'].get('numero')}) : s'il s'agit "
