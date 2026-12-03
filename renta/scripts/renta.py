@@ -215,23 +215,71 @@ def comparer_dvf(p):
                                                     "distance_m", "score", "motif")} for v in c["retenues"]]}
 
 
+def donnees_publiques(p, F, interroger):
+    """Données publiques (fournies dans le projet, ou interrogées avec --donnees) et ce qu'elles changent.
+
+    Seule la taxe foncière peut entrer dans le calcul, et seulement si le projet ne la donne pas : elle est
+    alors estimée et marquée comme telle. Le loyer d'annonce reste une référence ; le loyer est celui saisi."""
+    from immo_commun import donnees as DP
+    pub = p.get("donnees_publiques")
+    b = p.get("bien") or {}
+    if pub is None and interroger:
+        bien = dict(b)
+        if (bien.get("lat") is None or not bien.get("code_commune")) and bien.get("adresse"):
+            from immo_commun.geocode import geocoder
+            g = geocoder(bien["adresse"])
+            if g:
+                bien.update(lat=g["lat"], lon=g["lon"], code_commune=g["code_commune"], adresse_normalisee=g["label"])
+        pub = DP.collecter(bien, "renta")
+    pub = pub or {}
+    notes = []
+    L = p.setdefault("location", {})
+    tf = pub.get("taxe_fonciere") or {}
+    if L.get("taxe_fonciere") is None:
+        if tf.get("etat") == "ok" and b.get("surface"):
+            E = F["taxe_fonciere_estimation"]
+            L["taxe_fonciere"] = DP.estimer_taxe_fonciere(tf["valeur"], b["surface"], b.get("type"),
+                                                          {**E["tarif_m2"], "abattement": E["abattement"]})
+            L["taxe_fonciere_estimation"] = (f"estimation, hors avis d'imposition (surface × {E['tarif_m2']['maison' if b.get('type') == 'maison' else 'appartement']} €/m² "
+                                             f"× {nombre(E['abattement'] * 100)} % × taux communal de {nombre(tf['valeur'], 2)} %, {tf['millesime']}). "
+                                             "Demandez l'avis de taxe foncière au vendeur")
+            notes.append("Taxe foncière estimée faute de montant saisi : remplacez-la par celle de l'avis d'imposition du vendeur.")
+        else:
+            notes.append("Taxe foncière non saisie et non estimée : elle compte pour zéro dans le calcul.")
+    tlv = pub.get("zonage_tlv") or {}
+    if tlv.get("etat") == "ok" and tlv["valeur"]:
+        notes.append("Commune en zone tendue (zonage TLV) : le loyer de relocation est encadré dans son évolution, et un "
+                     "encadrement du niveau des loyers peut s'y appliquer sur arrêté. Vérifiez le loyer de référence auprès "
+                     "de la préfecture ou de la commune ; ces loyers de référence ne sont pas repris ici.")
+    d = pub.get("dpe") or {}
+    if not b.get("dpe") and d.get("etat") == "ok" and str(d["valeur"]).upper() in ("F", "G"):
+        notes.append(f"Un DPE classé {d['valeur']} est publié à cette adresse (n° {d['detail'].get('numero')}) : s'il s'agit "
+                     "de ce logement, sa location est restreinte (classe G interdite à la location depuis 2025, F en 2028).")
+    return pub, notes
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Rentabilité locative")
     ap.add_argument("projet")
     ap.add_argument("--sortie", default="sortie")
     ap.add_argument("--fiscalite", default=os.path.join(RACINE, "bareme", "fiscalite.yaml"))
     ap.add_argument("--dvf", action="store_true", help="comparer le prix aux ventes DVF du quartier")
+    ap.add_argument("--donnees", action="store_true",
+                    help="interroger les données publiques (taxe foncière, zone tendue, loyers d'annonce, vacance…)")
     a = ap.parse_args(argv)
     os.makedirs(a.sortie, exist_ok=True)
     with open(a.projet, encoding="utf-8") as f:
         p = json.load(f)
     with open(a.fiscalite, encoding="utf-8") as f:
         F = yaml.safe_load(f)
+    pub, notes_pub = donnees_publiques(p, F, a.donnees)
     ind, annees, alertes, H = calculer(p, F)
+    alertes = sorted(set(alertes) | set(notes_pub))
     avec_dvf = a.dvf or p.get("dvf_fichiers")
     marche = comparer_dvf(p) if avec_dvf and (p.get("bien") or {}).get("adresse") else p.get("marche")
     with open(os.path.join(a.sortie, "resultat.json"), "w", encoding="utf-8") as f:
-        json.dump({"indicateurs": ind, "annees": annees, "alertes": alertes, "marche": marche}, f, ensure_ascii=False, indent=1)
+        json.dump({"indicateurs": ind, "annees": annees, "alertes": alertes, "marche": marche, "donnees_publiques": pub},
+                  f, ensure_ascii=False, indent=1)
 
     b = p.get("bien") or {}
     cles = [["Coût total de l'opération", euros(ind["cout_total"])], ["Emprunt", euros(ind["emprunt"])],
@@ -247,6 +295,9 @@ def main(argv=None):
            ["Valorisation du bien (an 1-3 / 4-10 / 11+)", " / ".join(pct(H["appreciation"][k], 1) for k in ("ct", "mt", "lt"))],
            ["Revalorisation des loyers", pct(H["revalorisation_loyer"], 1) + " par an"],
            ["Hausse des charges", pct(H["inflation_charges"], 1) + " par an"], ["Frais de revente", pct(H["frais_vente"], 1, False)]]
+    tf_est = (p.get("location") or {}).get("taxe_fonciere_estimation")
+    if tf_est:
+        hyp.append(["Taxe foncière", f"{euros(p['location']['taxe_fonciere'])} par an : {tf_est}"])
     tab = {"type": "tableau", "colonnes": ["An", "Loyers", "Charges", "Intérêts", "Impôt", "Cash-flow", "Capital dû", "Revente nette", "TRI"],
            "lignes": [[str(x["annee"]), nombre(x["loyers"]), nombre(x["charges"]), nombre(x["interets"]), nombre(x["impot"]),
                        nombre(x["cash_flow"]), nombre(x["capital_restant"]), nombre(x["revente_nette"]),
@@ -281,6 +332,9 @@ def main(argv=None):
         sys.exit(f"Étude de marché refusée : {e}")
     if note:
         secs["marche_locatif"] = M.rubrique(note, "renta")
+    if pub:
+        from immo_commun import donnees as DP
+        secs["donnees_publiques"] = DP.rubrique(pub, "Données publiques de la commune")
     secs["avertissement"] = {"titre": "Avertissement", "blocs": [{"type": "texte", "texte": F["meta"]["avertissement"]}]}
     rapport = {"titre": p.get("titre") or "Étude de rentabilité locative", "sous_titre": b.get("adresse"),
                "date": dt.date.today().strftime("%d/%m/%Y"), "sections": secs}

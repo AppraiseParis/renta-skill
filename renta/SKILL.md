@@ -36,12 +36,19 @@ comparables ou l'observatoire des loyers de la ville.
 
 ```bash
 pip install -r requirements.txt
-python scripts/renta.py projet.json --sortie sortie/ --dvf
+python scripts/renta.py projet.json --sortie sortie/ --dvf --donnees
 ```
 `--dvf` compare le prix au m² aux ventes du quartier. Les ventes ne sont pas téléchargées : le
 script interroge l'API de data.gouv.fr autour de l'adresse. Sans accès réseau (ChatGPT), omettez
 `--dvf` : si le MCP public de data.gouv.fr est connecté, récupérez les ventes comme indiqué
 dans `references/dvf.md`, puis ajoutez `"dvf_fichiers": [...]` au projet et `lat`, `lon` dans `bien`.
+
+`--donnees` ajoute les données publiques de la commune, chacune avec sa source : taux de taxe
+foncière, zone tendue, loyer d'annonce, DPE publié à l'adresse, vacance, population, ventes, IRL.
+Si l'utilisateur n'a pas donné la taxe foncière, elle est estimée et écrite « estimation, hors avis
+d'imposition » : demandez-lui l'avis du vendeur. En zone tendue, le dossier signale l'encadrement
+possible des loyers. Le loyer d'annonce reste une référence : le loyer du calcul est celui de
+l'utilisateur, ne lui en proposez pas d'autre.
 
 ### 4. Vérifier les comparables
 Avec `--dvf`, le script retient les 8 à 12 ventes les plus semblables du quartier, avec un score et

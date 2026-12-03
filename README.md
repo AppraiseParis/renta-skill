@@ -85,6 +85,27 @@ python -m immo_commun.marche --skill renta --commune "Paris 11e" --sortie ../mar
 Sans clé d'API, la commande ne fait rien et affiche la consigne. Une note dont un chiffre n'a pas
 de source, ou qui estime le bien, est refusée. Sans `marche.json`, la rubrique est omise.
 
+## Données publiques
+
+Avec `--donnees`, le script interroge aussi des sources publiques en accès libre, sans clé ni inscription. Elles alimentent la rubrique « Données publiques de la commune » du dossier.
+
+| Donnée | Source | Ce qu'en fait le skill |
+|---|---|---|
+| Taux global de taxe foncière | DGFiP, fiscalité locale (data.gouv.fr) | si le projet ne donne pas la taxe foncière, elle est estimée et marquée « estimation, hors avis d'imposition » |
+| Zone tendue (zonage TLV) | décret n° 2025-1267 (data.gouv.fr) | point d'attention sur l'encadrement des loyers |
+| Loyer d'annonce de la commune | carte des loyers de la DHUP (data.gouv.fr) | référence affichée, jamais un loyer proposé |
+| DPE publié à l'adresse | base des DPE de l'ADEME | point d'attention si un DPE F ou G y est publié |
+| Vacance du parc privé | LOVAC (data.gouv.fr) | contexte |
+| Population et son évolution | INSEE | contexte |
+| Ventes et prix médian de la commune | statistiques DVF (data.gouv.fr) | contexte |
+| Indice de référence des loyers | INSEE | contexte |
+
+Chaque donnée porte sa source, son adresse web, son millésime et sa date de consultation. Un appel qui échoue est écrit « indisponible » avec la raison : le script ne comble pas le trou et continue. En dehors des usages indiqués, ces données n'entrent pas dans le calcul.
+
+Sans `--donnees`, rien n'est interrogé ; une clé `donnees_publiques` dans le projet est reprise telle quelle. Sans taxe foncière ni données publiques, le dossier signale qu'elle compte pour zéro.
+
+Ne sont pas repris : la qualité de l'air (le service régional demande des identifiants), les indices des Notaires (publiés en PDF, sans interface de données), les loyers de référence de l'encadrement (le rapport renvoie à la préfecture ou à la commune), la délinquance (écartée volontairement) et les annonces immobilières.
+
 ## Modèle d'IA testé et politique d'usage
 
 La lecture des pièces a été testée en conditions réelles avec `google/gemini-3.5-flash-lite`,
@@ -123,6 +144,7 @@ Nous utilisons l'adresse mondiale d'OpenRouter parce que l'adresse européenne,
 
 ## Choix techniques et leurs raisons
 
+- Données publiques interrogées en direct à leur source officielle, chacune avec son millésime ; une source muette est écrite « indisponible », jamais remplacée par une valeur par défaut.
 - DVF interrogé par l'API publique de data.gouv.fr, sans téléchargement : seules les ventes du secteur du bien sont demandées, et les données sont celles du dernier millésime publié.
 - Moteur de calcul déterministe. L'IA lit et met en forme ; elle ne donne jamais de valeur. Le même dossier donne toujours le même résultat.
 - Comparables choisis par un score documenté, pas par l'IA : on sait pourquoi chaque vente est retenue ou écartée.
@@ -135,7 +157,7 @@ Simulation indicative : pas de quotient familial, report de déficit simplifié,
 
 ## Le socle commun
 
-`renta/scripts/immo_commun/` est partagé par les trois skills (Renta, AVM, Expertisia) et recopié à l'identique dans chacun pour qu'ils s'installent seuls. Il contient l'interrogation des ventes DVF, le géocodage, le chargement du barème YAML, la consigne de lecture des pièces, l'export PDF et Excel et l'envoi par e-mail. Il porte aussi le choix des comparables (`selection.py`) et l'étude de marché (`marche.py`). Sa version est dans `immo_commun/VERSION`. Une correction faite ici doit être reportée dans les deux autres dépôts.
+`renta/scripts/immo_commun/` est partagé par les trois skills (Renta, AVM, Expertisia) et recopié à l'identique dans chacun pour qu'ils s'installent seuls. Il contient l'interrogation des ventes DVF, le géocodage, le chargement du barème YAML, la consigne de lecture des pièces, l'export PDF et Excel et l'envoi par e-mail. Il porte aussi le choix des comparables (`selection.py`) l'étude de marché (`marche.py`) et les données publiques (`donnees.py`). Sa version est dans `immo_commun/VERSION`. Une correction faite ici doit être reportée dans les deux autres dépôts.
 
 ## Tests
 
