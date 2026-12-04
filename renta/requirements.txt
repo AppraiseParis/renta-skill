@@ -1,4 +1,5 @@
 pyyaml>=6
 reportlab>=4
+weasyprint>=62     # PDF au thème du site (repli : Chrome, puis reportlab)
 openpyxl>=3.1
 pypdf>=4

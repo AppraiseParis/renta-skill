@@ -79,12 +79,18 @@ Signalez les points d'attention du résultat (plafond du micro dépassé…). Pr
 variantes utiles (autre apport, autre régime, autre loyer) et relancez à chaque fois.
 
 ### 7. Exporter
+Le rapport prend l'identité du profil enregistré (`~/.config/immo-skills/marque.yaml`), sans
+`--marque`. S'il n'existe pas, demandez une seule fois si l'utilisateur veut personnaliser ses rapports,
+selon le parcours de `references/profil.md` (oui : créer le profil ; non : thème par défaut,
+question notée dans `~/.config/immo-skills/etat.yaml` et rappel d'une ligne à la livraison). Le thème du
+PDF est celui de l'application Renta ; la marque s'applique par-dessus.
 ```bash
 cd scripts
 python -m immo_commun.rapport ../sortie/rapport.json --modele ../modeles/modele-defaut.yaml \
-    --marque ../modeles/marque-exemple.yaml --pdf ../sortie/etude.pdf --xlsx ../sortie/etude.xlsx
+    --pdf ../sortie/etude.pdf --xlsx ../sortie/etude.xlsx
 ```
-L'Excel contient le tableau année par année complet.
+L'Excel contient le tableau année par année complet. Le script dit quel moteur a produit le PDF ;
+« reportlab » signifie une mise en page simplifiée (moteur HTML absent, voir le README).
 
 ## Limites à dire
 - Logement seulement. Le script vérifie le type : studio, duplex, triplex, loft et souplex sont des appartements (loft et souplex marqués atypiques), pavillon et villa des maisons ; tout autre type est refusé avec le message « type non couvert par cette version ». Un immeuble de rapport s'étudie lot par lot.

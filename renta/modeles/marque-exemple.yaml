@@ -1,4 +1,12 @@
-# Facultatif : votre nom en en-tête de l'étude.
+# Facultatif : votre nom et vos coordonnées sur la page de garde de l'étude.
+# Exemple FICTIF. Votre profil réel s'enregistre une fois dans ~/.config/immo-skills/marque.yaml
+# (le skill propose de le créer à la première utilisation) ; il sert ensuite à chaque étude.
 nom: Renta
-couleur_principale: "#2B4C7E"
-couleur_secondaire: "#EAF0F8"
+# adresse: 1 rue de l'Exemple, 75011 Paris
+# email: contact@exemple.fr
+# logo: mon-logo.png
+# Couleurs et police : par défaut, celles du thème Renta. À décommenter pour les vôtres.
+# couleur_principale: "#2B4C7E"
+# couleur_secondaire: "#EAF0F8"
+# police: Source Sans 3
+# css: mon-style.css
