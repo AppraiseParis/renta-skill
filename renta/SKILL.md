@@ -90,6 +90,7 @@ python -m immo_commun.rapport ../sortie/rapport.json --modele ../modeles/modele-
     --pdf ../sortie/etude.pdf --xlsx ../sortie/etude.xlsx
 ```
 L'Excel contient le tableau année par année complet. Le script dit quel moteur a produit le PDF ;
+Le PDF reprend le rapport d'investissement que l'application renta.immo exporte : synthèse, hypothèses face au marché, analyse rédigée, chiffres clés, trésorerie, scénarios, sensibilité prix × taux, notation sur 100 et son détail ligne par ligne. Les indicateurs (DSCR, cap rate, cash-on-cash, seuil d'occupation, point mort de revente) se déduisent du calcul de `renta.py` avec les définitions de l'application ; scénarios et sensibilité relancent ce calcul. Quand une donnée de la notation manque, la ligne prend la valeur par défaut de l'application et l'indique « (défaut) ». `--generique` garde la mise en page du modèle.
 « reportlab » signifie une mise en page simplifiée (moteur HTML absent, voir le README).
 
 ## Limites à dire

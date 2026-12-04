@@ -105,6 +105,16 @@ class TestEtudeMarche(unittest.TestCase):
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("non couvert par cette version", r.stderr)
 
+    def test_rapport_au_format_de_l_appli(self):
+        _, rap = self.lancer()
+        app = rap["app"]
+        self.assertEqual(app["gabarit"], "renta")
+        cles = [x["cle"] for x in app["sections"]]
+        self.assertEqual(cles[:3], ["synthese", "validation", "analyse"])  # MANIF de l'appli
+        self.assertEqual(cles[-2:], ["glossaire", "sources"])
+        notation = next(x for x in app["sections"] if x["cle"] == "notation")
+        self.assertEqual(sum(c["max"] for c in notation["cats"]), 100)
+
     def test_rubrique_presente_ou_omise(self):
         _, sans = self.lancer()
         self.assertNotIn("marche_locatif", sans["sections"])

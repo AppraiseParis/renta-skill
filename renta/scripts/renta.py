@@ -23,6 +23,7 @@ RACINE = os.path.dirname(ICI)
 import yaml  # noqa: E402
 
 from immo_commun.rapport import euros, nombre, pct  # noqa: E402
+import app_renta as APP  # noqa: E402
 
 
 def mensualite(capital, taux_annuel, mois):
@@ -170,7 +171,8 @@ def calculer(p, F):
                        "assurance": round(assur), "impot": round(impot), "base_imposable": round(base),
                        "cash_flow": round(cf), "capital_restant": round(max(0, crd)), "valeur_bien": round(valeur),
                        "impot_plus_value": pv["impot"], "revente_nette": round(revente_nette),
-                       "gain_net": round(sum(flux_tresorerie) + revente_nette - apport), "tri": t})
+                       "gain_net": round(sum(flux_tresorerie) + revente_nette - apport), "tri": t,
+                       "plus_value": pv, "amortissements_cumules": round(amort_cumul)})
     a1 = annees[0]
     surface = (p.get("bien") or {}).get("surface")
     ind = {
@@ -355,6 +357,8 @@ def main(argv=None):
     secs["avertissement"] = {"titre": "Avertissement", "blocs": [{"type": "texte", "texte": F["meta"]["avertissement"]}]}
     rapport = {"titre": p.get("titre") or "Étude de rentabilité locative", "sous_titre": b.get("adresse"),
                "date": dt.date.today().strftime("%d/%m/%Y"), "sections": secs}
+    # Même document que le rapport d'investissement exporté par l'appli ; `--generique` garde la mise en page du modèle.
+    rapport["app"] = APP.construire(p, F, calculer, pub, marche)
     with open(os.path.join(a.sortie, "rapport.json"), "w", encoding="utf-8") as f:
         json.dump(rapport, f, ensure_ascii=False, indent=1)
     tri_txt = pct(ind["tri_horizon"], 1, False) if ind["tri_horizon"] is not None else "—"
