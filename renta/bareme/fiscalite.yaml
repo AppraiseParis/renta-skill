@@ -69,10 +69,20 @@ plus_value:
   source: "CGI art. 150 U, 150 VB, 150 VC, 1609 nonies G ; LF 2025 : amortissements LMNP réintégrés pour les cessions depuis le 15/02/2025"
 
 hypotheses_defaut:
+  # Réglages par défaut de l'appli Renta (mêmes valeurs, pour que les deux calculs concordent).
   appreciation: {ct: 0.0, mt: 0.015, lt: 0.02}   # années 1-3, 4-10, 11 et plus
-  revalorisation_loyer: 0.015
-  inflation_charges: 0.02
-  frais_vente: 0.05
+  revalorisation_loyer: 0.0078   # IRL
+  inflation_charges: 0.02        # taxe foncière, assurance, CFE, comptable
+  hausse_copro: 0.025            # charges de copropriété
+  frais_vente: 0.04
   vacance_mois: 0.5
-  entretien_pct_loyer: 0.03
-  source: "Hypothèses prudentes de Renta ; à remplacer par vos chiffres"
+  impayes_pct: 0.01              # du loyer potentiel
+  gli_pct: 0.025                 # assurance loyers impayés, du loyer effectif
+  entretien_pct_loyer: 0.04      # du loyer effectif
+  capex_pct: 0.05                # gros entretien et remplacements, du loyer effectif
+  cfe: 300                       # location meublée, dès 5 000 € de loyers
+  comptable: 500                 # LMNP au réel
+  relocation_mois: 1             # mois de loyer perdus à chaque changement de locataire…
+  duree_occupation_ans: 3        # …tous les N ans
+  imprevus_travaux_pct: 0.15
+  source: "Réglages par défaut de l'appli Renta ; à remplacer par vos chiffres"

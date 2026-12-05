@@ -86,7 +86,10 @@ def calculer(p, F):
     fn = A.get("frais_notaire")
     if fn is None:
         fn = prix * F["frais"]["notaire_neuf" if A.get("neuf") else "notaire_ancien"]["valeur"]
-    travaux, meubles = A.get("travaux", 0), A.get("meubles", 0)
+    meubles = A.get("meubles", 0)
+    # Travaux majorés d'une provision pour imprévus, comme l'appli Renta (15 % par défaut).
+    imprevus = A["imprevus_pct"] if A.get("imprevus_pct") is not None else H["imprevus_travaux_pct"]
+    travaux = A.get("travaux", 0) * (1 + imprevus)
     frais_banque = Fi.get("frais_dossier_garantie", 0)
     cout_total = prix + fn + travaux + meubles + A.get("frais_agence", 0) + frais_banque
     apport = Fi.get("apport", 0)
@@ -100,10 +103,22 @@ def calculer(p, F):
     ps = F["prelevements_sociaux"]["lmnp" if regime.startswith("lmnp") else "foncier"]["valeur"]
     horizon = int(H.get("horizon", 20))
 
-    vacance = L["vacance_mois"] if L.get("vacance_mois") is not None else H["vacance_mois"]
-    loyer0 = L["loyer_mensuel_hc"] * (12 - vacance)
-    charges0 = (L.get("charges_copro_non_recup_an", 0) + L.get("taxe_fonciere", 0) + L.get("assurance_pno", 0)
-                + L["loyer_mensuel_hc"] * 12 * (L.get("gestion_pct", 0) + L.get("entretien_pct", H["entretien_pct_loyer"])))
+    # Exploitation de l'année 1, ligne à ligne comme l'appli Renta (recompute) : loyer effectif = loyer
+    # potentiel − vacance − impayés ; les charges en % s'appliquent au loyer effectif ; CFE (meublé dès
+    # 5 000 € de loyers) et expert-comptable (LMNP au réel) ; relocation = X mois de loyer tous les N ans.
+    def h(cle):
+        return L[cle] if L.get(cle) is not None else H[cle]
+    vacance = h("vacance_mois")
+    loyer_pot = L["loyer_mensuel_hc"] * 12
+    loyer0 = loyer_pot * (1 - vacance / 12 - h("impayes_pct"))
+    pct_loyer = L.get("gestion_pct", 0) + h("gli_pct") + L.get("entretien_pct", H["entretien_pct_loyer"]) + h("capex_pct")
+    cfe = h("cfe") if regime.startswith("lmnp") and loyer_pot >= 5000 else 0
+    compta = h("comptable") if regime == "lmnp_reel" else 0
+    reloc = L["loyer_mensuel_hc"] * h("relocation_mois") / h("duree_occupation_ans") if h("duree_occupation_ans") else 0
+    copro0, tf0, pno0 = L.get("charges_copro_non_recup_an", 0), L.get("taxe_fonciere", 0), L.get("assurance_pno", 0)
+    var0 = loyer0 * pct_loyer + reloc          # suit le loyer (IRL)
+    fixes0 = tf0 + pno0 + cfe + compta          # suit l'inflation des charges
+    charges0 = copro0 + var0 + fixes0
     crd, r_m = emprunt, Fi.get("taux", 0.035) / 12
     terrain = X.get("quote_part_terrain", F["regimes"]["lmnp_reel"]["quote_part_terrain"])
     am_bati_an = (prix + fn + travaux) * (1 - terrain) / F["regimes"]["lmnp_reel"]["duree_amortissement_bati"]
@@ -113,8 +128,10 @@ def calculer(p, F):
     annees, flux_tresorerie = [], []
     alertes = []
     for y in range(1, horizon + 1):
-        loyer = loyer0 * (1 + H["revalorisation_loyer"]) ** (y - 1)
-        charges = charges0 * (1 + H["inflation_charges"]) ** (y - 1)
+        fac = (1 + H["revalorisation_loyer"]) ** (y - 1)
+        loyer = loyer0 * fac
+        charges = (copro0 * (1 + H["hausse_copro"]) ** (y - 1) + var0 * fac
+                   + fixes0 * (1 + H["inflation_charges"]) ** (y - 1))
         interets = capital = 0.0
         for _ in range(12):
             if crd > 0.01 and (y - 1) * 12 + _ < n:
@@ -185,6 +202,10 @@ def calculer(p, F):
         "meilleure_annee_sortie": max(annees, key=lambda x: x["tri"] if x["tri"] is not None else -9)["annee"],
         "prix_m2": round(prix / surface) if surface else None,
         "regime": R["libelle"], "taux_marginal": tmi, "prelevements_sociaux": ps, "horizon": horizon,
+        "loyer_potentiel": round(loyer_pot), "loyer_effectif": round(loyer0), "travaux_avec_imprevus": round(travaux),
+        "charges_detail": {"copropriete": round(copro0), "taxe_fonciere": round(tf0), "assurance_pno": round(pno0),
+                           "pourcentages_du_loyer": round(loyer0 * pct_loyer), "cfe": round(cfe), "comptable": round(compta),
+                           "relocation": round(reloc)},
     }
     return ind, annees, sorted(set(alertes)), H
 

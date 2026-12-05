@@ -90,7 +90,9 @@ def indicateurs(p, F, calculer):
     A, Fi, L = p["achat"], p["financement"], p["location"]
     prix, apport = A["prix"], Fi.get("apport", 0)
     a1 = annees[0]
-    annuite = (ind["mensualite"] + ind["assurance_mensuelle"]) * 12
+    e = ind["emprunt"]  # annuité exacte (non arrondie au mois), comme fin_annuite dans l'appli
+    annuite = ((calculer.__globals__["mensualite"](e, Fi.get("taux", 0.035), int(Fi.get("duree_ans", 20) * 12))
+                + e * Fi.get("assurance_taux", 0.003) / 12) * 12) if e else 0
     noi = a1["loyers"] - a1["charges"]
     loyer_pot = L["loyer_mensuel_hc"] * 12
     cf = a1["cash_flow"]
@@ -116,7 +118,7 @@ def indicateurs(p, F, calculer):
         "patrimoine_reel": patrimoine / (1 + INFLATION) ** len(annees),
         "cash_multiple": patrimoine / apport if apport else None, "point_mort": point_mort,
         "marge_point_mort": valeur_h / point_mort - 1 if point_mort else None,
-        "interets_totaux": ind["mensualite"] * n - ind["emprunt"],
+        "interets_totaux": (calculer.__globals__["mensualite"](e, Fi.get("taux", 0.035), n) * n - e) if e else 0,
         "prix_max": noi / CAP_CIBLE, "ecart_prix_max": prix / (noi / CAP_CIBLE) - 1 if noi > 0 else None,
         "prix_max_cf": prix_max_cf, "marge_secu": (prix_max_cf - prix) / prix if prix_max_cf else None,
         "effort": -sum(x["cash_flow"] for x in negatifs), "effort_annees": len(negatifs),
@@ -130,7 +132,20 @@ def scenario(p, F, calculer, loyer, dtaux, vacance_pct):
     q["financement"]["taux"] = p["financement"].get("taux", 0.035) + dtaux
     if vacance_pct is not None:
         q["location"]["vacance_mois"] = 12 * vacance_pct
-    return indicateurs(q, F, calculer)
+    s = indicateurs(q, F, calculer)
+    # computeScenarios de l'appli : NOI = loyer du scénario × 12 × (1 − vacance − impayés) − charges
+    # d'exploitation du cas central (inchangées) ; cash-flow = NOI − annuité, avant impôt.
+    base = indicateurs(p, F, calculer)
+    L, H = q["location"], s["H"]
+    vac = (L["vacance_mois"] if L.get("vacance_mois") is not None else H["vacance_mois"]) / 12
+    imp = L["impayes_pct"] if L.get("impayes_pct") is not None else H["impayes_pct"]
+    noi = L["loyer_mensuel_hc"] * 12 * (1 - vac - imp) - base["annees"][0]["charges"]
+    Fi = q["financement"]
+    e = s["ind"]["emprunt"]
+    ann = (calculer.__globals__["mensualite"](e, Fi["taux"], int(Fi.get("duree_ans", 20) * 12)) + e * Fi.get("assurance_taux", 0.003) / 12) * 12 if e else 0
+    s.update(noi=noi, annuite=ann, dscr=noi / ann if ann else None, cf_an=noi - ann,
+             coc=(noi - ann) / s["apport"] if s["apport"] else None)
+    return s
 
 
 def construire(p, F, calculer, pub, marche, marque_nom=None):
@@ -338,7 +353,7 @@ def construire(p, F, calculer, pub, marche, marque_nom=None):
         cond.append(f"✓ marge de sécurité confortable sur le prix ({fmtPct(v['marge_secu'], 0)})")
     if v["breakeven"] > 0.92:
         cond.append(f"⚠️ {term('break-even occupancy')} serré ({fmtPct(v['breakeven'], 0)}) — sensible à la vacance")
-    trav = A.get("travaux", 0)
+    trav = v["ind"]["travaux_avec_imprevus"]  # l'appli cite les travaux imprévus compris (fin_travauxImp)
     if trav > A["prix"] * 0.15:
         cond.append(f"⚠️ travaux lourds ({fmtPct(trav / A['prix'], 0)} du prix) — chiffrer précisément")
     elif trav > 0:
@@ -415,10 +430,11 @@ def construire(p, F, calculer, pub, marche, marque_nom=None):
         ["Cash multiple", "×" + fmtX(v["cash_multiple"]) if v["cash_multiple"] is not None else "—"]]
         + ([["Point mort de revente", f"{fmtE(v['point_mort'])} <span class=\"small\">(marge {S[0]['marge_point_mort']})</span>"]] if v["point_mort"] > 0 else [])})
     saisi = lambda bloc, k: "Saisie" if k in (p.get(bloc) or {}) else "Défaut"
+    hl = lambda k: L[k] if L.get(k) is not None else H[k]
     vac_pct = (L["vacance_mois"] if L.get("vacance_mois") is not None else H["vacance_mois"]) / 12
     hyp = [["Prix d'achat FAI", fmtE(A["prix"]), "Saisie"], ["Surface", f"{fmt(surface)} m²", "Saisie" if surface else "Défaut"],
            ["État à l'achat", "Neuf / VEFA" if A.get("neuf") else "Ancien", saisi("achat", "neuf")],
-           ["Frais de notaire", fmtPct((ind["cout_total"] - A["prix"] - A.get("travaux", 0) - A.get("meubles", 0) - A.get("frais_agence", 0) - Fi.get("frais_dossier_garantie", 0)) / A["prix"], 1), saisi("achat", "frais_notaire")],
+           ["Frais de notaire", fmtPct((ind["cout_total"] - A["prix"] - ind["travaux_avec_imprevus"] - A.get("meubles", 0) - A.get("frais_agence", 0) - Fi.get("frais_dossier_garantie", 0)) / A["prix"], 1), saisi("achat", "frais_notaire")],
            ["Travaux initiaux", fmtE(A.get("travaux", 0)), saisi("achat", "travaux")]]
     if A.get("meubles"):
         hyp.append(["Mobilier", fmtE(A["meubles"]), "Saisie"])
@@ -427,12 +443,23 @@ def construire(p, F, calculer, pub, marche, marque_nom=None):
             ["Assurance emprunteur", fmtPct(Fi.get("assurance_taux", 0.003), 2), saisi("financement", "assurance_taux")],
             ["Frais bancaires / garantie", fmtE(Fi.get("frais_dossier_garantie", 0)), saisi("financement", "frais_dossier_garantie")],
             ["Loyer mensuel HC", fmtE(L["loyer_mensuel_hc"]), "Saisie"], ["Vacance", fmtPct(vac_pct, 1), saisi("location", "vacance_mois")],
+            ["Impayés", fmtPct(hl("impayes_pct"), 1), saisi("location", "impayes_pct")],
             ["Gestion locative", fmtPct(L.get("gestion_pct", 0), 1), saisi("location", "gestion_pct")],
+            ["Frais de relocation", f"{fmt(hl('relocation_mois'))} mois tous les {fmt(hl('duree_occupation_ans'))} ans", saisi("location", "relocation_mois")],
             ["Taxe foncière", fmtE(L.get("taxe_fonciere", 0)), "Estimation DGFiP (taux communal)" if L.get("taxe_fonciere_estimation") else saisi("location", "taxe_fonciere")],
             ["Charges de copropriété", fmtE(L.get("charges_copro_non_recup_an", 0)) + "/an", saisi("location", "charges_copro_non_recup_an")],
             ["Assurance propriétaire non occupant", fmtE(L.get("assurance_pno", 0)) + "/an", saisi("location", "assurance_pno")],
-            ["Hausse des charges", fmtPct(H["inflation_charges"], 1) + "/an", saisi("projection", "inflation_charges")],
-            ["Entretien", fmtPct(L.get("entretien_pct", H["entretien_pct_loyer"]), 1), saisi("location", "entretien_pct")]]
+            ["Hausse des charges", fmtPct(H["hausse_copro"], 1) + "/an", saisi("projection", "hausse_copro")],
+            ["Entretien", fmtPct(L.get("entretien_pct", H["entretien_pct_loyer"]), 1), saisi("location", "entretien_pct")],
+            ["CapEx", fmtPct(hl("capex_pct"), 1), saisi("location", "capex_pct")],
+            ["Assurance loyers impayés", fmtPct(hl("gli_pct"), 1), saisi("location", "gli_pct")]]
+    cd = ind["charges_detail"]
+    if cd["cfe"]:
+        hyp.append(["CFE", fmtE(cd["cfe"]) + "/an", saisi("location", "cfe")])
+    if cd["comptable"]:
+        hyp.append(["Expert-comptable", fmtE(cd["comptable"]) + "/an", saisi("location", "comptable")])
+    if A.get("travaux"):
+        hyp.insert(5, ["Imprévus sur travaux", fmtPct(ind["travaux_avec_imprevus"] / A["travaux"] - 1, 0), saisi("achat", "imprevus_pct")])
     if dpe:
         hyp.append(["DPE", esc(dpe), "Saisie" if b.get("dpe") else "ADEME (base DPE)"])
     pj = p.get("projection") or {}
