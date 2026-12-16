@@ -10,16 +10,35 @@ Renta calcule la rentabilité d'un investissement locatif en France, de l'annonc
 
 Les particuliers qui préparent un achat locatif et veulent des chiffres vérifiables avant de voir leur banque ou leur comptable.
 
-## Ce que vous pouvez en faire
+## Ce que fait le skill
 
-- Partir d'une annonce ou de quelques chiffres (prix, loyer, crédit, charges) et obtenir le rendement brut et net.
-- Voir l'effort d'épargne mois par mois, crédit et impôt compris.
-- Comparer les régimes : micro-foncier, foncier réel, micro-BIC, LMNP au réel.
-- Projeter la revente année par année, impôt de plus-value compris, jusqu'au TRI.
-- Situer le prix au m² face aux ventes du quartier (DVF).
-- Sortir l'étude en PDF ou en Excel.
+**Les biens.** Appartements et maisons, en location nue ou meublée. Studio, duplex, triplex, loft et souplex comptent comme appartements, pavillon et villa comme maisons ; tout autre type est refusé (« type non couvert par cette version »). Un immeuble de rapport s'étudie lot par lot.
 
-## Installation
+**Le calcul.** `renta/scripts/renta.py`, déterministe : le même projet donne toujours le même résultat. Il calcule le coût total de l'achat (frais de notaire, travaux, meubles), le crédit (mensualité, assurance, frais de dossier et de garantie), le rendement brut et net, l'effort d'épargne mois par mois, et une projection année par année jusqu'à la revente : impôt sur les loyers, plus-value et son impôt, gain net, TRI.
+
+**La fiscalité.** Quatre régimes : micro-foncier, foncier réel (déficit imputable sur le revenu global plafonné à 10 700 €, report sur 10 ans), micro-BIC et LMNP au réel (amortissement du bâti et des meubles, sans créer de déficit). Prélèvements sociaux, abattements pour durée de détention sur la plus-value, réintégration des amortissements LMNP à la revente. Chaque règle est datée et sourcée dans `renta/bareme/fiscalite.yaml`, qui se met à jour à chaque loi de finances sans toucher au code.
+
+**Les hypothèses et leurs réglages.** Les charges de la première année suivent celles de l'application renta.immo, ligne à ligne : vacance, impayés, assurance loyers impayés, entretien, gros travaux (CapEx), CFE, expert-comptable au réel, frais de relocation, imprévus sur travaux. Leurs valeurs par défaut sont celles de l'application (`hypotheses_defaut`) ; chacune se remplace dans le projet. La valorisation du bien se règle par période (court, moyen et long terme).
+
+**Les indicateurs.** Rendement brut et net, cash-flow mensuel, DSCR, taux de capitalisation, cash-on-cash, seuil d'occupation, point mort de revente, scénarios, sensibilité prix × taux, et une notation sur 100 détaillée ligne par ligne. Une donnée de la notation qui manque prend la valeur par défaut de l'application, marquée « (défaut) ».
+
+**Le choix des comparables.** Avec `--dvf`, le skill compare le prix au m² aux ventes du quartier : il écarte les ventes qui ne se comparent pas (plus de 24 mois, surface hors de ± 15 %, plus d'une pièce d'écart, prix aberrant), note les autres de 0 à 100 (distance, date, surface, pièces) et garde les 8 à 12 meilleures. L'utilisateur peut écarter ou imposer une vente. La comparaison n'entre pas dans le calcul de rentabilité.
+
+**Les données publiques.** Avec `--donnees` : taxe foncière (estimée si vous ne la donnez pas, et marquée comme telle), zone tendue, encadrement des loyers (alerte si le loyer saisi dépasse le loyer de référence majoré), loyer d'annonce de la commune, DPE publié à l'adresse, vacance, population, ventes de la commune, IRL. Chaque donnée porte sa source et sa date.
+
+**La lecture des pièces.** L'assistant relève dans l'annonce (texte, capture ou PDF) l'adresse, la surface, le prix, les travaux, le meublé, le loyer espéré, les charges et la taxe foncière. Il ne propose jamais de loyer : le loyer est le vôtre.
+
+**L'étude de marché.** Si l'assistant a une recherche web, une note sourcée sur le marché locatif et immobilier de la commune s'ajoute à l'étude. Elle n'entre pas dans le calcul.
+
+**Le rapport.** Un PDF au format du rapport d'investissement de renta.immo (synthèse, hypothèses face au marché, chiffres clés, trésorerie, scénarios, sensibilité, notation), et un fichier Excel avec le tableau année par année complet.
+
+**Le profil et la personnalisation.** Votre nom, vos coordonnées, votre logo et vos couleurs, enregistrés une fois et repris à chaque étude ; le profil est commun aux trois skills.
+
+**L'envoi.** Par e-mail, depuis un connecteur de messagerie ou votre serveur SMTP, seulement après votre accord.
+
+## Mode d'emploi
+
+### 1. Installer le skill
 
 **En une ligne de commande** (macOS, Linux), dans `~/.claude/skills/` :
 
@@ -42,7 +61,37 @@ Aucun compte GitHub n'est nécessaire. Relancer la même commande met le skill �
 /plugin install renta@immo-skills
 ```
 
-**Claude (application web ou de bureau) et ChatGPT.** Ces plateformes n'ont pas d'installation en une commande. Téléchargez `renta.zip` dans la dernière [release](https://github.com/AppraiseParis/renta-skill/releases) (ou produisez-le avec `bash outils/empaqueter.sh`), puis ajoutez-le dans Réglages, Capacités, Skills. ChatGPT lit le même format `SKILL.md` et importe le même `.zip`.
+**Claude (application web ou de bureau) et ChatGPT.** Téléchargez `renta.zip` dans la dernière [release](https://github.com/AppraiseParis/renta-skill/releases), ou produisez-le avec `bash outils/empaqueter.sh`, puis ajoutez-le dans Réglages, Capacités, Skills. ChatGPT lit le même format et importe le même `.zip`. Pour les ventes DVF, ChatGPT a besoin du connecteur public de data.gouv.fr (`https://mcp.data.gouv.fr/mcp`, voir `renta/references/dvf.md`).
+
+### 2. Faire une première demande
+
+Collez une annonce ou donnez vos chiffres. Par exemple :
+
+> Je veux acheter un studio de 28 m² au 10 rue Oberkampf à Paris 11e, 290 000 €, 12 000 € de travaux, pour le louer meublé 1 150 € par mois. J'apporte 40 000 €, crédit sur 20 ans à 3,4 %. Je suis dans la tranche à 30 %. Est-ce rentable ?
+
+### 3. Répondre aux questions
+
+L'assistant demande en une fois ce qui manque : apport, taux et durée du crédit (à défaut, 20 ans au taux du moment, et il le dit), location nue ou meublée, tranche d'imposition (0, 11, 30, 41 ou 45 %), durée de détention prévue. Il propose le régime fiscal le plus simple qui convient, puis le compare au réel.
+
+### 4. Lire le résultat
+
+L'assistant résume en cinq lignes : rendement brut et net, effort mensuel, impôt la première année, gain net et TRI à l'horizon, prix au m² face au quartier. Il signale les points d'attention (plafond du micro dépassé, loyer au-dessus de l'encadrement…) et propose une ou deux variantes (autre apport, autre régime, autre loyer), qu'il relance.
+
+### 5. Accepter ou non la personnalisation
+
+À la première étude, l'assistant vous demande si vous voulez personnaliser vos rapports (nom, coordonnées, logo, couleurs ; tout est facultatif sauf le nom). Si vous répondez oui, il enregistre le profil dans `~/.config/immo-skills/marque.yaml`. Si vous répondez non, l'étude sort au thème par défaut et la question n'est plus reposée.
+
+### 6. Récupérer le PDF ou l'Excel
+
+L'assistant produit `etude.pdf` et `etude.xlsx` et vous propose de les télécharger.
+
+### 7. Envoyer l'étude
+
+Demandez l'envoi. L'assistant prépare un brouillon (destinataire que vous tapez, objet, message court), vous le montre, et n'envoie qu'après votre accord. En ligne de commande, l'envoi passe par votre serveur SMTP (`python -m immo_commun.envoi`) et ne part qu'avec l'option `--confirmer`.
+
+### 8. Modifier le profil, le barème fiscal ou le modèle
+
+Pour le profil, dites ce qui change (« change mon adresse »). Les règles fiscales sont dans `renta/bareme/fiscalite.yaml` : à mettre à jour à chaque loi de finances, ou à remplacer pour un projet avec l'option `--fiscalite`. Pour les rubriques de l'étude, copiez `renta/modeles/modele-defaut.yaml` sous le nom `mon-modele.yaml` et modifiez-le (par exemple `masquer: true` sous une rubrique).
 
 ## La famille de skills
 
@@ -76,6 +125,41 @@ Les règles fiscales sont dans `bareme/fiscalite.yaml`, avec leur date et leur s
 | `modeles/` | trame de l'étude |
 | `exemples/projet-exemple.json` | un projet pour essayer |
 
+## Personnaliser le rapport
+
+Le PDF reprend par défaut la présentation du rapport que l'application Renta exporte : même page de garde, mêmes polices, mêmes couleurs, mêmes tableaux. Vous n'avez rien à régler pour l'obtenir. Deux fichiers permettent de le mettre à votre image : votre profil et le modèle.
+
+### Votre profil, enregistré une fois
+
+Votre nom, vos coordonnées, vos numéros (SIRET, carte professionnelle ou RSAC), votre assurance RCP, vos logos et votre signature vivent dans un seul fichier : `~/.config/immo-skills/marque.yaml`, c'est-à-dire le dossier `.config/immo-skills` de votre dossier personnel. Au premier rapport, le skill vous demande si vous voulez personnaliser vos rapports. Si vous répondez oui, il vous pose les questions et enregistre le profil. Si vous répondez non, il utilise le thème par défaut, ne vous reposera plus la question (il le note dans `~/.config/immo-skills/etat.yaml`) et vous rappelle d'une ligne que vous pouvez personnaliser à tout moment en le demandant. Une fois le profil créé, chaque dossier le reprend sans rien redemander, et les trois skills (avm, expertisia, renta) partagent le même profil. Pour le changer, dites-le simplement : « change mon adresse », « voici mon nouveau logo ». Le patron du fichier est `renta/modeles/marque-exemple.yaml` (données fictives).
+
+### Couleurs, logo, police et style
+
+Dans ce même fichier :
+
+- `logo` : l'image de votre logo (PNG ou JPG) ;
+- `couleur_principale` et `couleur_secondaire` : vos couleurs, à la place de celles du thème (titres, fonds de tableau) ;
+- `police` : le nom d'une police installée sur votre ordinateur ;
+- `css` : une feuille de style à vous, appliquée après le thème, pour aller plus loin (marges, tailles, encadrés).
+
+Sans ces lignes, le thème par défaut s'applique tel quel.
+
+### Les rubriques et leur ordre
+
+Le fichier de modèle (`modeles/modele-defaut.yaml`) règle ce que contient le dossier : quelles rubriques, dans quel ordre, avec quels intitulés, et les textes qui reviennent à chaque fois (réserves, mentions). Copiez-le sous le nom `modeles/mon-modele.yaml` pour le modifier. Par exemple, retirez une rubrique en ajoutant `masquer: true` sous son nom.
+
+### Reprendre le style d'un de vos rapports
+
+À venir : vous donnerez au skill un PDF de vos rapports, et il en reprendra la mise en page (couleurs, polices, disposition) dans une feuille de style à votre nom.
+
+### Mise en page du PDF
+
+Par défaut, le PDF reproduit le rapport d'investissement de l'application renta.immo : mêmes rubriques dans le même ordre, mêmes titres, mêmes tableaux. Les gabarits Jinja2 sont dans `renta/scripts/immo_commun/gabarits/`, une rubrique par fichier, et chacun cite la fonction de l'application qu'il recopie. Votre marque (`--marque`) remplace le nom de l'application : nom, logo, couleur des titres, police. L'option `--generique` revient à la mise en page du modèle (`--modele`).
+
+### Ce qu'il faut pour le PDF
+
+Le PDF est produit à partir d'une page HTML. Le moteur utilisé est WeasyPrint, installé par `requirements.txt` ; sur Mac, il a besoin de la bibliothèque Pango (`brew install pango`), et sur Linux des paquets Pango habituels. À défaut, le skill se sert de Chrome ou Chromium s'il en trouve un sur l'ordinateur (la variable `IMMO_CHROME` peut indiquer son chemin). Sans aucun des deux, il produit une version plus simple de la mise en page avec reportlab, et le dit. L'option `--html fichier.html` garde aussi la page HTML, qui s'ouvre dans un navigateur.
+
 ## Ligne de commande et données DVF
 
 Les ventes DVF ne sont jamais téléchargées. Le script interroge l'API de data.gouv.fr et ne demande que les ventes du secteur du bien, année par année. Quand l'environnement d'exécution n'a pas accès à internet (c'est le cas de ChatGPT), l'assistant passe par le serveur MCP public de data.gouv.fr (`https://mcp.data.gouv.fr/mcp`), à ajouter comme connecteur. La marche à suivre est dans `renta/references/dvf.md`.
@@ -104,7 +188,7 @@ Les ventes du quartier se comptent souvent par centaines. Le skill n'en garde qu
 3. Il garde les meilleures notes. S'il en manque, il élargit le rayon, puis l'ancienneté, puis la
    surface, et l'écrit.
 
-Poids et seuils sont dans le barème, sous `selection:`, chacun avec sa justification. Le même
+Poids et seuils sont dans `renta/scripts/immo_commun/selection.py`, chacun avec sa justification. Le même
 dossier donne toujours la même sélection. L'étude donne la médiane des ventes retenues face au prix demandé. La liste, avec score et motif de chaque vente, est dans `comparables.json`.
 
 L'utilisateur peut écarter ou imposer une vente par son identifiant de mutation :
@@ -214,7 +298,7 @@ n'affirmons pas que les données restent en Europe.
 - DVF interrogé par l'API publique de data.gouv.fr, sans téléchargement : seules les ventes du secteur du bien sont demandées, et les données sont celles du dernier millésime publié.
 - Moteur de calcul déterministe. L'IA lit et met en forme ; elle ne donne jamais de valeur. Le même dossier donne toujours le même résultat.
 - Comparables choisis par un score documenté, pas par l'IA : on sait pourquoi chaque vente est retenue ou écartée.
-- Barème YAML séparé du code, chaque coefficient avec sa plage et sa justification : il se relit et s'adapte sans programmer.
+- Règles fiscales dans un fichier YAML séparé du code, chacune datée et sourcée : elles se relisent et se mettent à jour sans programmer.
 - Export PDF et Excel, sans interface graphique : le skill tourne dans un assistant ou en ligne de commande, sans serveur à maintenir.
 
 ## Limites
@@ -223,7 +307,7 @@ Simulation indicative : pas de quotient familial, report de déficit simplifié,
 
 ## Le socle commun
 
-`renta/scripts/immo_commun/` est partagé par les trois skills (Renta, AVM, Expertisia) et recopié à l'identique dans chacun pour qu'ils s'installent seuls. Il contient l'interrogation des ventes DVF, le géocodage, le chargement du barème YAML, la consigne de lecture des pièces, l'export PDF et Excel et l'envoi par e-mail. Il porte aussi le choix des comparables (`selection.py`) l'étude de marché (`marche.py`) et les données publiques (`donnees.py`). Sa version est dans `immo_commun/VERSION`. Une correction faite ici doit être reportée dans les deux autres dépôts.
+`renta/scripts/immo_commun/` est partagé par les trois skills (Renta, AVM, Expertisia) et recopié à l'identique dans chacun pour qu'ils s'installent seuls. Il contient l'interrogation des ventes DVF, le géocodage, le chargement des fichiers YAML, la consigne de lecture des pièces, l'export PDF (thèmes `rapport_html.py` et `themes/`, polices sous licence OFL) et Excel et l'envoi par e-mail. Il porte aussi le choix des comparables (`selection.py`), l'étude de marché (`marche.py`) et les données publiques (`donnees.py`). Sa version est dans `immo_commun/VERSION`. Une correction faite ici doit être reportée dans les deux autres dépôts.
 
 ## Tests
 

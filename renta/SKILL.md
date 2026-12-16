@@ -79,12 +79,23 @@ Signalez les points d'attention du résultat (plafond du micro dépassé…). Pr
 variantes utiles (autre apport, autre régime, autre loyer) et relancez à chaque fois.
 
 ### 7. Exporter
+Le rapport prend l'identité du profil enregistré (`~/.config/immo-skills/marque.yaml`), sans
+`--marque`. S'il n'existe pas, demandez une seule fois si l'utilisateur veut personnaliser ses rapports,
+selon le parcours de `references/profil.md` (oui : créer le profil ; non : thème par défaut,
+question notée dans `~/.config/immo-skills/etat.yaml` et rappel d'une ligne à la livraison). Le thème du
+PDF est celui de l'application Renta ; la marque s'applique par-dessus.
 ```bash
 cd scripts
 python -m immo_commun.rapport ../sortie/rapport.json --modele ../modeles/modele-defaut.yaml \
-    --marque ../modeles/marque-exemple.yaml --pdf ../sortie/etude.pdf --xlsx ../sortie/etude.xlsx
+    --pdf ../sortie/etude.pdf --xlsx ../sortie/etude.xlsx
 ```
-L'Excel contient le tableau année par année complet.
+L'Excel contient le tableau année par année complet. Le script dit quel moteur a produit le PDF ;
+Le PDF reprend le rapport d'investissement que l'application renta.immo exporte : synthèse, hypothèses face au marché, analyse rédigée, chiffres clés, trésorerie, scénarios, sensibilité prix × taux, notation sur 100 et son détail ligne par ligne. Les indicateurs (DSCR, cap rate, cash-on-cash, seuil d'occupation, point mort de revente) se déduisent du calcul de `renta.py` avec les définitions de l'application ; scénarios et sensibilité relancent ce calcul. Les charges de l'année 1 suivent celles de l'application, ligne à ligne : vacance, impayés, assurance loyers impayés, entretien, CapEx, CFE, expert-comptable au réel, frais de relocation, imprévus sur travaux. Leurs réglages par défaut sont ceux de l'application (`bareme/fiscalite.yaml`, `hypotheses_defaut`) ; chacun se remplace dans `location` ou `projection`. Quand une donnée de la notation manque, la ligne prend la valeur par défaut de l'application et l'indique « (défaut) ». `--generique` garde la mise en page du modèle.
+« reportlab » signifie une mise en page simplifiée (moteur HTML absent, voir le README).
+Proposez le téléchargement. Pour un envoi par e-mail, préparez un brouillon (destinataire tapé
+par l'utilisateur, objet, message court), montrez-le, et n'envoyez qu'après son accord explicite.
+Avec un connecteur de messagerie, passez par lui ; en ligne de commande, `python -m immo_commun.envoi`
+depuis `scripts/` (serveur SMTP de l'utilisateur, variables `IMMO_SMTP_*`) n'envoie rien sans `--confirmer`.
 
 ## Limites à dire
 - Logement seulement. Le script vérifie le type : studio, duplex, triplex, loft et souplex sont des appartements (loft et souplex marqués atypiques), pavillon et villa des maisons ; tout autre type est refusé avec le message « type non couvert par cette version ». Un immeuble de rapport s'étudie lot par lot.

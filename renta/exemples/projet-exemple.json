@@ -1,6 +1,6 @@
 {
   "titre": "Étude de rentabilité — studio meublé",
-  "bien": {"adresse": "10 rue Oberkampf, 75011 Paris", "type": "appartement", "surface": 28},
+  "bien": {"adresse": "10 rue Oberkampf, 75011 Paris", "type": "appartement", "surface": 28, "pieces": 2},
   "achat": {"prix": 290000, "neuf": false, "travaux": 12000, "meubles": 6000},
   "financement": {"apport": 40000, "taux": 0.034, "duree_ans": 20, "assurance_taux": 0.003, "frais_dossier_garantie": 3500},
   "location": {"loyer_mensuel_hc": 1150, "vacance_mois": 0.5, "charges_copro_non_recup_an": 700, "taxe_fonciere": 900, "assurance_pno": 120, "gestion_pct": 0.0},
