@@ -1,0 +1,5 @@
+{
+ "_note": "Version de l'application renta.immo sur laquelle le skill est aligné. Écrit par outils/synchro_appli.py --maj.",
+ "version": "1.49.0",
+ "commit": "e50584906"
+}

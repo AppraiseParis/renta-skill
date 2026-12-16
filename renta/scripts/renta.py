@@ -123,7 +123,7 @@ def calculer(p, F):
     terrain = X.get("quote_part_terrain", F["regimes"]["lmnp_reel"]["quote_part_terrain"])
     am_bati_an = (prix + fn + travaux) * (1 - terrain) / F["regimes"]["lmnp_reel"]["duree_amortissement_bati"]
     am_meub_an = meubles / F["regimes"]["lmnp_reel"]["duree_amortissement_meubles"]
-    report_amort = report_deficit = 0.0
+    report_amort = report_deficit = report_bati = report_meub = 0.0
     amort_cumul = 0.0
     annees, flux_tresorerie = [], []
     alertes = []
@@ -164,17 +164,19 @@ def calculer(p, F):
                 base = res
         elif regime == "lmnp_reel":
             res = loyer - charges - interets - assur - frais_y1
-            dispo = am_bati_an + (am_meub_an if y <= F["regimes"]["lmnp_reel"]["duree_amortissement_meubles"] else 0) + report_amort
-            if y > F["regimes"]["lmnp_reel"]["duree_amortissement_bati"]:
-                dispo = report_amort
-            if res > 0:
-                util = min(dispo, res)
-                report_amort = dispo - util
-                amort_cumul += util
-                base = res - util
-            else:
-                report_amort = dispo
-                base = res
+            # Appli 1.48.0 : la plus-value ne réintègre que la part du BÂTI dans l'amortissement réellement
+            # déduit (art. 150 VB II, LF 2025), au prorata bâti / mobilier ; le mobilier n'est pas réintégré.
+            # Le report (art. 39 C) garde la part de chacun.
+            bati_dispo = (am_bati_an if y <= F["regimes"]["lmnp_reel"]["duree_amortissement_bati"] else 0) + report_bati
+            meub_dispo = (am_meub_an if y <= F["regimes"]["lmnp_reel"]["duree_amortissement_meubles"] else 0) + report_meub
+            dispo = bati_dispo + meub_dispo
+            util = min(dispo, res) if res > 0 else 0
+            part_bati = bati_dispo / dispo if dispo > 0 else 0
+            amort_cumul += util * part_bati
+            report_bati = bati_dispo - util * part_bati
+            report_meub = meub_dispo - util * (1 - part_bati)
+            report_amort = report_bati + report_meub
+            base = res - util
             impot = max(0, base) * (tmi + ps)
         else:
             raise ValueError(f"Régime inconnu : {regime}")
@@ -274,18 +276,29 @@ def donnees_publiques(p, F, interroger):
     if tlv.get("etat") == "ok" and tlv["valeur"]:
         notes.append("Commune en zone tendue (zonage TLV) : à la relocation, le loyer ne peut pas augmenter librement "
                      "(décret annuel d'encadrement de l'évolution des loyers).")
+    # Appli 1.49.0 (renderVerdict) : le loyer de référence majoré saisi (€/m², arrêté préfectoral) prime sur
+    # celui des données publiques ; au-delà du plafond (tolérance 0,5 %), le manque à gagner d'une mise en
+    # conformité est chiffré : (loyer − plafond) × 12.
     enc = pub.get("encadrement") or {}
-    if enc.get("etat") == "ok" and enc["valeur"]:
-        plaf = enc["detail"].get("plafond")
-        if plaf and b.get("surface") and L.get("loyer_mensuel_hc"):
+    enc_ok = enc.get("etat") == "ok" and enc["valeur"]
+    ref_saisi = L.get("loyer_reference_majore_m2") or 0
+    plaf = ref_saisi if ref_saisi > 0 else (enc["detail"].get("plafond") if enc_ok else None)
+    if plaf and b.get("surface") and L.get("loyer_mensuel_hc"):
+        plafond_mens = plaf * b["surface"]
+        if L["loyer_mensuel_hc"] > plafond_mens * 1.005:
             m2 = L["loyer_mensuel_hc"] / b["surface"]
-            if m2 > plaf:
-                notes.append(f"Loyer de {nombre(m2, 1)} €/m² au-dessus du loyer de référence majoré ({nombre(plaf, 1)} €/m², "
-                             f"quartier {enc['detail'].get('quartier')}, {enc['millesime']}) : sans complément de loyer justifié, "
-                             f"le loyer légal plafonne à {euros(round(plaf * b['surface']))} par mois hors charges.")
-        elif not plaf:
-            notes.append(f"Commune soumise à l'encadrement du niveau des loyers ({enc['detail'].get('territoire')}) : "
-                         "vérifiez que le loyer saisi ne dépasse pas le loyer de référence majoré.")
+            origine = ("saisi, arrêté préfectoral" if ref_saisi > 0
+                       else f"quartier {enc['detail'].get('quartier')}, {enc['millesime']}")
+            manque = (L["loyer_mensuel_hc"] - plafond_mens) * 12
+            notes.append(f"Loyer de {nombre(m2, 1)} €/m² au-dessus du loyer de référence majoré ({nombre(plaf, 1)} €/m², "
+                         f"{origine}) : sans complément de loyer justifié, le loyer légal plafonne à "
+                         f"{euros(round(plafond_mens))} par mois hors charges, soit {euros(round(manque))} par an de moins "
+                         "si le loyer est mis en conformité. Encadrement en vigueur au moins jusqu'en novembre 2028 ; "
+                         "le locataire dispose d'un an pour agir.")
+    elif enc_ok and not plaf:
+        notes.append(f"Commune soumise à l'encadrement du niveau des loyers ({enc['detail'].get('territoire')}) : "
+                     "vérifiez que le loyer saisi ne dépasse pas le loyer de référence majoré "
+                     "(champ location.loyer_reference_majore_m2 si vous connaissez celui de l'arrêté).")
     d = pub.get("dpe") or {}
     if not b.get("dpe") and d.get("etat") == "ok" and str(d["valeur"]).upper() in ("F", "G"):
         notes.append(f"Un DPE classé {d['valeur']} est publié à cette adresse (n° {d['detail'].get('numero')}) : s'il s'agit "

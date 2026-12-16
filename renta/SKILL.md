@@ -48,7 +48,9 @@ foncière, zone tendue, loyer d'annonce, DPE publié à l'adresse, vacance, popu
 Si l'utilisateur n'a pas donné la taxe foncière, elle est estimée et écrite « estimation, hors avis
 d'imposition » : demandez-lui l'avis du vendeur. Dans les neuf territoires où les loyers sont
 encadrés, le dossier compare le loyer saisi au loyer de référence majoré du secteur et alerte
-s'il le dépasse. Le loyer d'annonce reste une référence : le loyer du calcul est celui de
+s'il le dépasse, avec le manque à gagner annuel d'une mise en conformité. Si l'utilisateur
+connaît le loyer de référence majoré de l'arrêté pour son adresse, mettez-le dans
+`location.loyer_reference_majore_m2` (€/m²) : il prime sur celui du secteur. Le loyer d'annonce reste une référence : le loyer du calcul est celui de
 l'utilisateur, ne lui en proposez pas d'autre.
 
 ### 4. Vérifier les comparables

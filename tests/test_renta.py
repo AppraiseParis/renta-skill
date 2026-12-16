@@ -21,6 +21,15 @@ PROJET = {"achat": {"prix": 200000, "travaux": 0, "meubles": 0, "frais_notaire":
 
 
 class TestRenta(unittest.TestCase):
+    def test_lmnp_reintegre_le_bati_seul(self):
+        """Appli 1.48.0 : la plus-value réintègre la part du bâti dans l'amortissement déduit, pas le mobilier."""
+        p = {**PROJET, "achat": dict(PROJET["achat"], meubles=7000), "location": dict(PROJET["location"], loyer_mensuel_hc=3000),
+             "fiscalite": {"regime": "lmnp_reel", "tmi": 0.3}}
+        _, ann, _, _ = renta.calculer(p, F)
+        bati_an = 215000 * (1 - 0.15) / 30          # (prix + notaire) hors terrain, 30 ans ; loyer assez haut pour tout déduire
+        self.assertAlmostEqual(ann[9]["amortissements_cumules"], round(bati_an * 10), delta=1)
+        self.assertAlmostEqual(ann[9]["plus_value"]["amortissements_reintegres"], round(bati_an * 10), delta=1)
+
     def test_tri_simple(self):
         self.assertAlmostEqual(renta.tri([-100, 110]), 0.10, places=4)
 
@@ -109,6 +118,15 @@ class TestEtudeMarche(unittest.TestCase):
             "url": "https://exemple.org/enc", "millesime": "arrêté 2025", "consulte_le": "2026-12-01"}}}
         _, n4 = renta.donnees_publiques(p3, F, False)
         self.assertTrue(any("loyer légal plafonne à 1 200" in n for n in n4), n4)
+        # appli 1.49.0 : manque à gagner annuel, (1 300 − 1 200) × 12
+        self.assertTrue(any("1 200 € par an de moins" in n and "novembre 2028" in n for n in n4), n4)
+        # le loyer de référence saisi prime sur celui des données publiques, et vaut sans elles
+        p5 = {**p3, "location": dict(p3["location"], loyer_reference_majore_m2=31.0), "donnees_publiques": {}}
+        _, n5 = renta.donnees_publiques(p5, F, False)
+        self.assertTrue(any("31,0 €/m², saisi" in n and "720 € par an de moins" in n for n in n5), n5)
+        # dans la tolérance de 0,5 % : pas d'alerte
+        p6 = {**p5, "location": dict(p5["location"], loyer_reference_majore_m2=32.4)}
+        self.assertFalse(any("par an de moins" in n for n in renta.donnees_publiques(p6, F, False)[1]))
         # un montant saisi n'est jamais remplacé
         p2 = {**p, "location": {**PROJET["location"], "taxe_fonciere": 900}}
         renta.donnees_publiques(p2, F, False)
