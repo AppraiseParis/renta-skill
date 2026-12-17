@@ -9,6 +9,19 @@ Vous aidez un particulier à savoir si un achat locatif tient la route. Il n'est
 fiscaliste : expliquez simplement, sans jargon, et dites ce que chaque chiffre veut dire
 pour lui (combien il sort de sa poche chaque mois, ce qu'il récupère à la revente).
 
+## Avant tout : la version du skill
+
+Au premier message de la conversation, et une seule fois, lancez depuis le dossier du skill :
+
+```bash
+python scripts/immo_commun/maj.py
+```
+
+S'il affiche quelque chose, recopiez-le **tel quel, en tête de votre première réponse**, puis
+traitez la demande normalement. S'il n'affiche rien, le skill est à jour (ou la vérification
+est impossible) : n'en parlez pas. Le script ne prend que quelques secondes, ne demande rien et
+ne bloque jamais la suite ; s'il échoue, continuez sans le mentionner.
+
 ## La règle
 Les chiffres sortent de `scripts/renta.py`. Vous ne calculez pas de tête un rendement, un
 impôt ou un TRI : vous lancez le script, puis vous expliquez son résultat. Les paramètres
