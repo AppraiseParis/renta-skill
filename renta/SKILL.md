@@ -57,7 +57,7 @@ script interroge l'API de data.gouv.fr autour de l'adresse. Sans accès réseau 
 dans `references/dvf.md`, puis ajoutez `"dvf_fichiers": [...]` au projet et `lat`, `lon` dans `bien`.
 
 `--donnees` ajoute les données publiques de la commune, chacune avec sa source : taux de taxe
-foncière, zone tendue, loyer d'annonce, DPE publié à l'adresse, vacance, population, ventes, IRL.
+foncière, zone tendue, loyer d'annonce, DPE publié à l'adresse, vacance, population et dynamique démographique (âge, naissances, arrivées), ventes, IRL.
 Si l'utilisateur n'a pas donné la taxe foncière, elle est estimée et écrite « estimation, hors avis
 d'imposition » : demandez-lui l'avis du vendeur. Dans les neuf territoires où les loyers sont
 encadrés, le dossier compare le loyer saisi au loyer de référence majoré du secteur et alerte

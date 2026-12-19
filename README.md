@@ -24,7 +24,7 @@ Les particuliers qui préparent un achat locatif et veulent des chiffres vérifi
 
 **Le choix des comparables.** Avec `--dvf`, le skill compare le prix au m² aux ventes du quartier : il écarte les ventes qui ne se comparent pas (plus de 24 mois, surface hors de ± 15 %, plus d'une pièce d'écart, prix aberrant), note les autres de 0 à 100 (distance, date, surface, pièces) et garde les 8 à 12 meilleures. L'utilisateur peut écarter ou imposer une vente. La comparaison n'entre pas dans le calcul de rentabilité.
 
-**Les données publiques.** Avec `--donnees` : taxe foncière (estimée si vous ne la donnez pas, et marquée comme telle), zone tendue, encadrement des loyers (alerte si le loyer saisi dépasse le loyer de référence majoré), loyer d'annonce de la commune, DPE publié à l'adresse, vacance, population, ventes de la commune, IRL. Chaque donnée porte sa source et sa date.
+**Les données publiques.** Avec `--donnees` : taxe foncière (estimée si vous ne la donnez pas, et marquée comme telle), zone tendue, encadrement des loyers (alerte si le loyer saisi dépasse le loyer de référence majoré), loyer d'annonce de la commune, DPE publié à l'adresse, vacance, population et son âge (dynamique démographique), ventes de la commune, IRL. Chaque donnée porte sa source et sa date.
 
 **La lecture des pièces.** L'assistant relève dans l'annonce (texte, capture ou PDF) l'adresse, la surface, le prix, les travaux, le meublé, le loyer espéré, les charges et la taxe foncière. Il ne propose jamais de loyer : le loyer est le vôtre.
 
@@ -102,6 +102,24 @@ Pour le profil, dites ce qui change (« change mon adresse »). Les règles fisc
 | Expertisia | experts, notaires et fiscalistes | expertise en valeur vénale, onze types de biens | [AppraiseParis/expertisia-skill](https://github.com/AppraiseParis/expertisia-skill) |
 
 Les trois s'installent d'un coup depuis [AppraiseParis/immo-skills](https://github.com/AppraiseParis/immo-skills).
+
+## Ce que fait chaque skill
+
+| | Renta | AVM | Expertisia |
+|---|---|---|---|
+| Pour qui | particuliers investisseurs | agents et mandataires | experts, notaires, fiscalistes |
+| Question posée | l'investissement locatif est-il rentable ? | à quel prix mettre le bien en vente ? | quelle est la valeur vénale, défendable ? |
+| Biens | appartement, maison (immeuble lot par lot) | appartement, maison | onze types : logement, immeuble, terrain, commerce, bureaux, hôtel, exploitation, exception, rural, viager |
+| Calcul | rentabilité, crédit, fiscalité (4 régimes), revente, TRI, notation sur 100 | moteur de l'application Expertisia, réglages par questions fermées | moteur de l'application Expertisia, curseurs réglés par l'expert |
+| Méthodes de valeur | prix comparé aux ventes DVF du quartier | comparaison, capitalisation si loué | toutes celles de la Charte de l'expertise, pondérées |
+| Résultat | cash-flow, rendements, DSCR, scénarios, note | valeur, fourchette ± 8 %, prix de présentation, fiabilité | valeur vénale, fourchette, décotes justifiées, réserves |
+| Données publiques | taxe foncière, zone tendue, encadrement, loyers, DPE, vacance, population et dynamique démographique, ventes, IRL | taxe foncière, DPE, argiles, bruit, antennes, ventes, population et dynamique démographique, zone tendue, encadrement | les mêmes, plus PLU, risques, IRL |
+| Âge de la population | note : malus si plus de seniors que de jeunes | ligne de contexte | ligne de contexte |
+| Lecture des pièces | annonce | annonce, DPE, titre, plans, notes de visite | titre, diagnostics, bail, PV d'AG, plans, comptes ; extraits surlignés en annexe |
+| Rapport | PDF d'étude d'investissement + Excel | PDF d'avis de valeur + Excel | PDF de rapport d'expertise ou d'avis court + Excel |
+| Envoi par e-mail | oui, après accord | oui, au vendeur, après accord | oui, après accord |
+
+L'IA ne fixe jamais la valeur ni le loyer : elle lit les pièces et rédige, le calcul est déterministe.
 
 ## Auteur
 
@@ -243,6 +261,7 @@ Avec `--donnees`, le script interroge aussi des sources publiques en accès libr
 | DPE publié à l'adresse | base des DPE de l'ADEME | point d'attention si un DPE F ou G y est publié |
 | Vacance du parc privé | LOVAC (data.gouv.fr) | contexte |
 | Population et son évolution | INSEE | contexte |
+| Âge de la population : seniors (65 ans et plus) pour 100 jeunes (moins de 20 ans), évolution annuelle, soldes naturel et migratoire | INSEE, recensement (API Melodi) | notation : −1 point si les seniors sont plus nombreux que les jeunes, −2 si la population baisse aussi ou au-delà de 130 |
 | Ventes et prix médian de la commune | statistiques DVF (data.gouv.fr) | contexte |
 | Indice de référence des loyers | INSEE | contexte |
 
