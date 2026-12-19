@@ -30,6 +30,8 @@ Les particuliers qui préparent un achat locatif et veulent des chiffres vérifi
 
 **L'étude de marché.** Si l'assistant a une recherche web, une note sourcée sur le marché locatif et immobilier de la commune s'ajoute à l'étude. Elle n'entre pas dans le calcul.
 
+**Le secteur dans la note.** Le chômage de la commune n'est plus une hypothèse fixe : c'est celui que les habitants déclarent au recensement (11,4 % en France), et au-delà de 16 % la ligne retire un point. Une ligne de malus s'ajoute pour les logements vacants (dès 10 %), et la part de logements sociaux est celle de la commune. Ces critères forment la note de secteur renta.immo, que les skills AVM et Expertisia peuvent afficher.
+
 **Le rapport.** Un PDF au format du rapport d'investissement de renta.immo (synthèse, hypothèses face au marché, chiffres clés, trésorerie, scénarios, sensibilité, notation), et un fichier Excel avec le tableau année par année complet.
 
 **Le profil et la personnalisation.** Votre nom, vos coordonnées, votre logo et vos couleurs, enregistrés une fois et repris à chaque étude ; le profil est commun aux trois skills.
@@ -113,8 +115,10 @@ Les trois s'installent d'un coup depuis [AppraiseParis/immo-skills](https://gith
 | Calcul | rentabilité, crédit, fiscalité (4 régimes), revente, TRI, notation sur 100 | moteur de l'application Expertisia, réglages par questions fermées | moteur de l'application Expertisia, curseurs réglés par l'expert |
 | Méthodes de valeur | prix comparé aux ventes DVF du quartier | comparaison, capitalisation si loué | toutes celles de la Charte de l'expertise, pondérées |
 | Résultat | cash-flow, rendements, DSCR, scénarios, note | valeur, fourchette ± 8 %, prix de présentation, fiabilité | valeur vénale, fourchette, décotes justifiées, réserves |
-| Données publiques | taxe foncière, zone tendue, encadrement, loyers, DPE, vacance, population et dynamique démographique, ventes, IRL | taxe foncière, DPE, argiles, bruit, antennes, ventes, population et dynamique démographique, zone tendue, encadrement | les mêmes, plus PLU, risques, IRL |
+| Données publiques | taxe foncière, zone tendue, encadrement, loyers, DPE, vacance, population et dynamique démographique, logements et emploi, ventes, IRL | taxe foncière, DPE, argiles, bruit, antennes, ventes, population et dynamique démographique, logements et emploi, zone tendue, encadrement | les mêmes, plus PLU, risques, IRL |
 | Âge de la population | note : malus si plus de seniors que de jeunes | ligne de contexte | ligne de contexte |
+| Logements, emploi, revenus (INSEE) | note : chômage réel, malus si chômage ou vacance élevés | ligne de contexte | ligne de contexte |
+| Note de secteur renta.immo | dans la note sur 100 | rubrique facultative, au choix de l'agent | rubrique facultative, au choix de l'expert |
 | Lecture des pièces | annonce | annonce, DPE, titre, plans, notes de visite | titre, diagnostics, bail, PV d'AG, plans, comptes ; extraits surlignés en annexe |
 | Rapport | PDF d'étude d'investissement + Excel | PDF d'avis de valeur + Excel | PDF de rapport d'expertise ou d'avis court + Excel |
 | Envoi par e-mail | oui, après accord | oui, au vendeur, après accord | oui, après accord |

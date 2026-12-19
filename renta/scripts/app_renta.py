@@ -18,6 +18,8 @@ import copy
 import datetime as dt
 import html
 
+from immo_commun import secteur as SE  # noqa: E402
+
 MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"]
 CAP_CIBLE = 0.05      # cap rate cible de l'appli (prix max = NOI / cap cible)
 INF = float("inf")
@@ -191,6 +193,11 @@ def construire(p, F, calculer, pub, marche, marque_nom=None):
     iv = dd.get("indice_vieillissement")
     note_age = 0 if iv is None else -2 if iv >= 130 else (-2 if demo.get("valeur") == "fragile" else -1) if iv >= 100 else 0
     tension = "Élevée" if tendue else None
+    # Chômage, HLM et vacance de la commune (renta.immo 1.51.0) — recensement, mêmes règles (immo_commun/secteur.py).
+    por = (pub.get("portrait") or {}).get("detail") or {} if (pub.get("portrait") or {}).get("etat") == "ok" else {}
+    ch = por.get("chomage_pct") / 100 if por.get("chomage_pct") is not None else None
+    hlm = por.get("locataires_hlm_pct") / 100 if por.get("locataires_hlm_pct") is not None else None
+    vac_rp = por.get("vacance_pct") / 100 if por.get("vacance_pct") is not None else None
     dpe_n = dpe or "D"
     tr_prix = (A.get("travaux", 0)) / A["prix"]
     copro_r = L.get("charges_copro_non_recup_an", 0) / v["loyer_pot"] if v["loyer_pot"] else 0
@@ -215,12 +222,13 @@ def construire(p, F, calculer, pub, marche, marque_nom=None):
         ["Copro", "Dernier ravalement (ans)", "10 (défaut)", 2, "≤10ans→2, ≤15ans→1", "OK"],
         ["Marché", "Évolution prix 5 ans", "+5% (hyp.)", 3, "≥10%→4, ≥3%→3, ≥0→2", "OK"],
         ["Marché", "Tension locative", defaut(tension, tension or "Moyenne"), 3 if tension == "Élevée" else 2, "Élevée→3, Moyenne→2", "OK"],
+        ["Marché", "Logements vacants (recensement)", "n.c." if vac_rp is None else fmtPct(vac_rp, 1), SE.note_vacance(vac_rp), "<10%→0, ≥10% → −1, ≥13% → −2 (France 7,9 %)", "Vacance élevée" if vac_rp is not None and vac_rp >= 0.10 else "—"],
         ["Marché", "Prix vs marché", fmtPct(ecart_m, 1) if prix_vs_dvf is not None else "0.0 % (défaut)", tx_inv(ecart_m, [[0, 3], [0.05, 2], [0.10, 1]]), "≤0%→3, ≤5%→2, ≤10%→1", "—"],
         ["Démographie", "Population commune — 5 ans", "n.c." if pop5 is None else fmtPct(pop5, 1), note_pop(pop5, 3, 2, -2), "≥3%→3, ≥0→2, >-3%→0, sinon −2", "Déclin" if pop5 is not None and pop5 < 0 else "—"],
         ["Démographie", "Population commune — 10 ans", "n.c.", 0, "≥3%→2, ≥0→1, >-3%→0, sinon −1", "—"],
         ["Démographie", "Vieillissement (65 ans+ pour 100 moins de 20 ans)", "n.c." if iv is None else f"{iv} · {demo.get('valeur')}", note_age, "<100→0, ≥100 → −1 (−2 si la population baisse), ≥130 → −2", "Demande fragile" if demo.get("valeur") == "fragile" else "Vieillissante" if iv is not None and iv >= 100 else "—"],
-        ["Démographie", "Taux chômage", "8.0 % (défaut)", 2, "≤8%→2, ≤12%→1", "OK"],
-        ["Démographie", "Part logements sociaux", "20.0 % (défaut)", 2, "≤25%→2, ≤40%→1", "—"],
+        ["Démographie", "Taux de chômage (déclaré, recensement)", "n.c." if ch is None else fmtPct(ch, 1), SE.note_chomage(ch), "≤9%→2, ≤13%→1, ≤16%→0, au-delà −1 (France 11,4 %) ; inconnu→1", "Chômage élevé" if ch is not None and ch > 0.16 else "—"],
+        ["Démographie", "Part logements sociaux", "20.0 % (défaut)" if hlm is None else fmtPct(hlm, 1), SE.note_hlm(hlm if hlm is not None else 0.20), "≤25%→2, ≤40%→1", "—"],
         ["Démographie", "Indice délinquance", "1.00 (défaut)", 2, "≤1→2, ≤1,3→1", "OK"],
         ["Démographie", "Transport (min à pied)", "8 (défaut)", 1, "≤10min→1", "—"],
         ["DPE/Régl.", "DPE réglementaire", defaut(dpe, dpe_n), 3 if dpe_n in "ABCD" else 1 if dpe_n == "E" else 0, "A-D→3, E→1, F/G→0", "—"],
