@@ -185,6 +185,11 @@ def construire(p, F, calculer, pub, marche, marque_nom=None):
         return f"{lib} (défaut)" if val is None else lib
     pop = pub.get("population") or {}
     pop5 = pop["detail"].get("evolution_5_ans_pct") / 100 if pop.get("etat") == "ok" and pop["detail"].get("evolution_5_ans_pct") is not None else None
+    # Vieillissement (renta.immo 1.50.0) : 65 ans et plus pour 100 moins de 20 ans, MALUS seul.
+    demo = pub.get("demographie") or {}
+    dd = demo.get("detail") or {} if demo.get("etat") == "ok" else {}
+    iv = dd.get("indice_vieillissement")
+    note_age = 0 if iv is None else -2 if iv >= 130 else (-2 if demo.get("valeur") == "fragile" else -1) if iv >= 100 else 0
     tension = "Élevée" if tendue else None
     dpe_n = dpe or "D"
     tr_prix = (A.get("travaux", 0)) / A["prix"]
@@ -213,6 +218,7 @@ def construire(p, F, calculer, pub, marche, marque_nom=None):
         ["Marché", "Prix vs marché", fmtPct(ecart_m, 1) if prix_vs_dvf is not None else "0.0 % (défaut)", tx_inv(ecart_m, [[0, 3], [0.05, 2], [0.10, 1]]), "≤0%→3, ≤5%→2, ≤10%→1", "—"],
         ["Démographie", "Population commune — 5 ans", "n.c." if pop5 is None else fmtPct(pop5, 1), note_pop(pop5, 3, 2, -2), "≥3%→3, ≥0→2, >-3%→0, sinon −2", "Déclin" if pop5 is not None and pop5 < 0 else "—"],
         ["Démographie", "Population commune — 10 ans", "n.c.", 0, "≥3%→2, ≥0→1, >-3%→0, sinon −1", "—"],
+        ["Démographie", "Vieillissement (65 ans+ pour 100 moins de 20 ans)", "n.c." if iv is None else f"{iv} · {demo.get('valeur')}", note_age, "<100→0, ≥100 → −1 (−2 si la population baisse), ≥130 → −2", "Demande fragile" if demo.get("valeur") == "fragile" else "Vieillissante" if iv is not None and iv >= 100 else "—"],
         ["Démographie", "Taux chômage", "8.0 % (défaut)", 2, "≤8%→2, ≤12%→1", "OK"],
         ["Démographie", "Part logements sociaux", "20.0 % (défaut)", 2, "≤25%→2, ≤40%→1", "—"],
         ["Démographie", "Indice délinquance", "1.00 (défaut)", 2, "≤1→2, ≤1,3→1", "OK"],
