@@ -1,7 +1,7 @@
 {
   "name": "renta",
-  "version": "1.3.0",
-  "description": "Rentabilité d'un investissement locatif en France pour un particulier : rendement, impôt, revente, TRI.",
+  "version": "1.4.0",
+  "description": "Rentabilité d'un investissement locatif, et contrôle d'un dossier d'investisseur : logement, immeuble, commerce, bureaux.",
   "author": {
     "name": "Anthony Aouate",
     "url": "https://www.appraiseparis.com"

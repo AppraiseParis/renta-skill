@@ -1,0 +1,43 @@
+{
+  "titre": "Analyse d'un dossier investisseur : immeuble de six logements (exemple fictif)",
+  "bien": {"adresse": "12 rue de la République, 42000 Saint-Étienne", "ville": "Saint-Étienne", "type": "immeuble", "annee_construction": 1905},
+  "achat": {"prix": 495000, "travaux": 45000},
+  "financement": {"apport": 130000, "taux": 0.036, "duree_ans": 20, "assurance_taux": 0.0032, "frais_dossier_garantie": 5500},
+  "location": {
+    "lots": [
+      {"nom": "RDC gauche", "surface": 38, "loyer_mensuel": 430, "echeance": "2028-03-31"},
+      {"nom": "RDC droite", "surface": 41, "occupe": false, "loyer_marche_mensuel": 460},
+      {"nom": "1er étage", "surface": 82, "loyer_mensuel": 790, "echeance": "2027-09-30"},
+      {"nom": "2e étage gauche", "surface": 44, "loyer_mensuel": 480, "echeance": "2029-01-31"},
+      {"nom": "2e étage droite", "surface": 39, "loyer_mensuel": 445, "echeance": "2028-06-30"},
+      {"nom": "3e étage", "surface": 76, "loyer_mensuel": 720, "echeance": "2027-12-31"}
+    ],
+    "taxe_fonciere": 5200, "assurance_pno": 900, "charges_copro_non_recup_an": 1800, "gestion_pct": 0.07, "gli_pct": 0
+  },
+  "fiscalite": {"regime": "foncier_reel", "tmi": 0.30},
+  "projection": {"horizon": 15},
+  "dossier_vendeur": {
+    "document": "plaquette.pdf",
+    "chiffres": {
+      "prix": {"valeur": 495000, "source": {"doc": "plaquette.pdf", "page": 1}},
+      "loyer_annuel": {"valeur": 39900, "source": {"doc": "plaquette.pdf", "page": 3}},
+      "charges_annuelles": {"valeur": 5200, "source": {"doc": "plaquette.pdf", "page": 3}},
+      "revenu_net": {"valeur": 34700, "source": {"doc": "plaquette.pdf", "page": 3}},
+      "rendement_brut": {"valeur": 0.081, "source": {"doc": "plaquette.pdf", "page": 1}},
+      "rendement_net": {"valeur": 0.074, "source": {"doc": "plaquette.pdf", "page": 1}},
+      "cash_flow_mensuel": {"valeur": 450, "source": {"doc": "plaquette.pdf", "page": 4}},
+      "tri": {"valeur": 0.13, "source": {"doc": "plaquette.pdf", "page": 4}},
+      "appreciation": {"valeur": 0.03, "source": {"doc": "plaquette.pdf", "page": 4}},
+      "valeur_marche": {"valeur": 560000, "source": {"doc": "plaquette.pdf", "page": 2}},
+      "travaux": {"valeur": 45000, "source": {"doc": "plaquette.pdf", "page": 2}},
+      "horizon": 15
+    },
+    "charges_incluses": ["taxe_fonciere"],
+    "lus": {
+      "bien.adresse": {"doc": "plaquette.pdf", "page": 1, "citation": "12 rue de la République, Saint-Étienne"},
+      "achat.prix": {"doc": "plaquette.pdf", "page": 1, "citation": "Prix : 495 000 € FAI"},
+      "achat.travaux": {"doc": "plaquette.pdf", "page": 2, "citation": "Travaux à prévoir : 45 000 €"},
+      "location.taxe_fonciere": {"doc": "plaquette.pdf", "page": 3, "citation": "Taxe foncière 5 200 €"}
+    }
+  }
+}

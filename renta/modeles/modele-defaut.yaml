@@ -1,16 +1,24 @@
 # Trame du dossier de rentabilité. Rubriques (id) : synthese, projet, marche, marche_locatif, donnees_publiques, hypotheses,
-# projection, alertes, avertissement.
+# projection, alertes, avertissement. Dossier d'investisseur et biens de rapport : reserve, comparaison,
+# scenariosDossier, valeurRevenu, etatLocatif, apports, pieces (absentes de l'étude quand elles sont sans objet).
 nom: Étude de rentabilité — modèle par défaut
 couverture:
   titre: Étude de rentabilité locative
 sections:
   - id: synthese
+  - id: reserve
+  - id: comparaison
+  - id: scenariosDossier
+  - id: valeurRevenu
   - id: projet
+  - id: etatLocatif
   - id: marche
   - id: marche_locatif
   - id: donnees_publiques
   - id: hypotheses
   - id: projection
+  - id: apports
+  - id: pieces
   - id: alertes
   - id: avertissement
 pied_de_page: "Étude réalisée avec Renta — simulation indicative, pas un conseil fiscal ou financier"

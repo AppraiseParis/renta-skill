@@ -1,0 +1,17 @@
+{
+  "titre": "Analyse d'un dossier investisseur : murs de commerce loués (exemple fictif)",
+  "bien": {"adresse": "8 rue des Halles, 37000 Tours", "ville": "Tours", "type": "commerce", "surface": 95},
+  "achat": {"prix": 310000},
+  "financement": {"apport": 95000, "taux": 0.038, "duree_ans": 15, "frais_dossier_garantie": 3500},
+  "location": {"loyer_mensuel_hc": 1850, "taxe_fonciere": 2100, "charges_refacturees_an": 1600, "charges_copro_non_recup_an": 450, "assurance_pno": 250},
+  "commerce": {
+    "zones": {"z1": 45, "z2": 25, "annexes_rdc": 25}, "valeur_locative_m2": 260, "taux": 6.75,
+    "source_taux": "trois ventes de murs communiquées par l'utilisateur", "annees": 4, "indexation": 2
+  },
+  "fiscalite": {"regime": "foncier_reel", "tmi": 0.30},
+  "projection": {"horizon": 12},
+  "dossier_vendeur": {
+    "document": "fiche-investisseur.pdf",
+    "chiffres": {"loyer_annuel": 22200, "rendement_brut": 0.0716, "rendement_net": 0.0716, "dscr": 1.45, "valeur_marche": 340000}
+  }
+}

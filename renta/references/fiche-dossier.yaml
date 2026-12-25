@@ -1,0 +1,38 @@
+# Champs à relever dans un dossier d'investisseur (plaquette, annonce, fiche du vendeur, captures d'écran).
+# La consigne de lecture en est GÉNÉRÉE (immo_commun.extraction.consigne) : ajoutez un champ ici, jamais dans une
+# consigne écrite à la main. Le nom du champ est sa place dans le projet. Aucune estimation n'est demandée.
+champs:
+  bien.adresse:       {libelle: Adresse complète du bien, type: texte, consigne: "écrite dans le dossier ; ne pas la déduire d'une photo, d'une carte ou d'un nom de résidence"}
+  bien.ville:         {libelle: Ville, type: texte}
+  bien.pays:          {libelle: Pays si le bien est hors de France, type: texte}
+  bien.devise:        {libelle: Devise des montants (code ISO), type: texte}
+  bien.type:          {libelle: Nature du bien, type: choix, options: [appartement, maison, immeuble, commerce, bureaux]}
+  bien.surface:       {libelle: Surface écrite dans le dossier, type: nombre}
+  bien.surface_unite: {libelle: Unité de cette surface, type: choix, options: [m2, sqft]}
+  bien.annee_construction: {libelle: Année de construction, type: entier}
+  achat.prix:         {libelle: Prix demandé, type: nombre, consigne: "honoraires d'agence compris si le dossier le précise"}
+  achat.travaux:      {libelle: Montant des travaux écrit dans le dossier, type: nombre}
+  achat.frais_notaire: {libelle: Frais d'acquisition écrits dans le dossier, type: nombre}
+  location.loyer_mensuel_hc: {libelle: Loyer mensuel hors charges, type: nombre, consigne: "loyer en place ; préciser dans les alertes s'il s'agit d'un loyer espéré"}
+  location.lots:      {libelle: "État locatif : liste d'objets {nom, surface, loyer_mensuel, occupe, echeance}", type: liste, consigne: "un objet par lot ; echeance au format AAAA-MM-JJ ; occupe à faux pour un lot vacant"}
+  location.taxe_fonciere: {libelle: Taxe foncière annuelle, type: nombre}
+  location.assurance_pno: {libelle: Assurance annuelle du propriétaire, type: nombre}
+  location.charges_copro_non_recup_an: {libelle: Charges annuelles non récupérables sur le locataire, type: nombre}
+  location.gestion_pct: {libelle: Honoraires de gestion en décimal (0.07 pour 7 %), type: nombre}
+  chiffres.loyer_annuel: {libelle: Loyer annuel annoncé, type: nombre}
+  chiffres.vacance:   {libelle: Taux de vacance annoncé en décimal, type: nombre}
+  chiffres.charges_annuelles: {libelle: Total annuel des charges annoncé, type: nombre}
+  chiffres.revenu_net: {libelle: Revenu net annuel annoncé (NOI), type: nombre}
+  chiffres.rendement_brut: {libelle: Rendement brut annoncé en décimal, type: nombre}
+  chiffres.rendement_net: {libelle: Rendement net ou cap rate annoncé en décimal, type: nombre}
+  chiffres.cash_flow_mensuel: {libelle: Cash-flow mensuel annoncé, type: nombre}
+  chiffres.cash_on_cash: {libelle: Cash-on-cash annoncé en décimal, type: nombre}
+  chiffres.dscr:      {libelle: Couverture de la dette annoncée (DSCR), type: nombre}
+  chiffres.tri:       {libelle: TRI ou IRR annoncé en décimal, type: nombre}
+  chiffres.appreciation: {libelle: Hausse annuelle du prix annoncée en décimal, type: nombre}
+  chiffres.revalorisation_loyer: {libelle: Hausse annuelle des loyers annoncée en décimal, type: nombre}
+  chiffres.prix_revente: {libelle: Prix de revente annoncé, type: nombre}
+  chiffres.gain_total: {libelle: Gain net total annoncé, type: nombre}
+  chiffres.valeur_marche: {libelle: Valeur de marché annoncée, type: nombre}
+  chiffres.horizon:   {libelle: Durée de détention retenue par le dossier en années, type: entier}
+  charges_incluses:   {libelle: "Postes que le dossier dit avoir comptés", type: liste, options: [vacance, impayes, copropriete, taxe_fonciere, assurance_pno, gestion, assurance_loyers_impayes, entretien, gros_travaux, relocation, cfe, comptable, frais_acquisition]}

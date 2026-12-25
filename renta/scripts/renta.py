@@ -54,8 +54,12 @@ def appreciation(annee, a):
     return f
 
 
-def impot_plus_value(F, prix_vente, prix, frais_notaire, travaux, meubles, amort_cumul, annees, regime):
+def impot_plus_value(F, prix_vente, prix, frais_notaire, travaux, meubles, amort_cumul, annees, regime, taux_pv=0):
     pv = F["plus_value"]
+    if regime == "taux_global":      # hors de France, ou lecture avant impôt : taux saisi, aucun abattement français
+        brute = max(0.0, prix_vente - prix - frais_notaire - travaux - meubles)
+        return {"brute": round(brute), "abattement_ir": 0, "abattement_ps": 0, "impot": round(brute * (taux_pv or 0)),
+                "surtaxe": 0, "amortissements_reintegres": 0}
     frais_acq = max(frais_notaire, prix * F["frais"]["forfait_acquisition_pv"]["valeur"])
     ft = F["frais"]["forfait_travaux_pv"]
     trav = max(travaux, prix * ft["valeur"] if annees > ft["apres_annees"] else 0)
@@ -76,6 +80,28 @@ def impot_plus_value(F, prix_vente, prix, frais_notaire, travaux, meubles, amort
     impot = imp_ir * pv["taux_ir"] + imp_ps * F["prelevements_sociaux"]["plus_value"]["valeur"] + surtaxe
     return {"brute": round(brute), "abattement_ir": round(ab_ir, 4), "abattement_ps": round(ab_ps, 4),
             "impot": round(impot), "surtaxe": round(surtaxe), "amortissements_reintegres": round(reint)}
+
+
+def _presence(L, horizon):
+    """(niveau de loyer, part de l'année vide) par année, selon `location.evenements`.
+
+    Un événement : {"annee": 3, "vacance_mois": 12, "nouveau_loyer_mensuel": 1800, "loyer_concerne_mensuel": 2000}.
+    Le locataire part au début de l'année ; après la vacance, le local se reloue au nouveau loyer (le même par défaut).
+    Les loyers s'écrivent en euros de l'année 1 ; `loyer_concerne_mensuel` manquant = tout le loyer."""
+    total = L.get("loyer_mensuel_hc") or 0
+    out = [[1.0, 0.0] for _ in range(horizon)]
+    for e in L.get("evenements") or []:
+        if not total:
+            break
+        concerne = min(total, e.get("loyer_concerne_mensuel") or total)
+        apres = concerne if e.get("nouveau_loyer_mensuel") is None else e["nouveau_loyer_mensuel"]
+        reste = e.get("vacance_mois") or 0
+        for y in range(int(e["annee"]), horizon + 1):
+            vide = min(12, reste) / 12
+            reste = max(0, reste - 12)
+            out[y - 1][0] += (apres * (1 - vide) - concerne) / total
+            out[y - 1][1] = min(1.0, out[y - 1][1] + vide * concerne / total)
+    return [(max(0.0, n), v) for n, v in out]
 
 
 def calculer(p, F):
@@ -101,6 +127,8 @@ def calculer(p, F):
     R = F["regimes"][regime]
     tmi = X.get("tmi", 0.30)
     ps = F["prelevements_sociaux"]["lmnp" if regime.startswith("lmnp") else "foncier"]["valeur"]
+    if regime == "taux_global":
+        tmi, ps = X.get("taux_impot_global") or 0, 0
     horizon = int(H.get("horizon", 20))
 
     # Exploitation de l'année 1, ligne à ligne comme l'appli Renta (recompute) : loyer effectif = loyer
@@ -125,13 +153,16 @@ def calculer(p, F):
     am_meub_an = meubles / F["regimes"]["lmnp_reel"]["duree_amortissement_meubles"]
     report_amort = report_deficit = report_bati = report_meub = 0.0
     amort_cumul = 0.0
+    presence = _presence(L, horizon)
+    refact0 = L.get("charges_refacturees_an") or 0   # payées par le locataire en temps normal, par le bailleur pendant la vacance
     annees, flux_tresorerie = [], []
     alertes = []
     for y in range(1, horizon + 1):
-        fac = (1 + H["revalorisation_loyer"]) ** (y - 1)
+        niveau, vide = presence[y - 1]
+        fac = (1 + H["revalorisation_loyer"]) ** (y - 1) * niveau
         loyer = loyer0 * fac
         charges = (copro0 * (1 + H["hausse_copro"]) ** (y - 1) + var0 * fac
-                   + fixes0 * (1 + H["inflation_charges"]) ** (y - 1))
+                   + (fixes0 + refact0 * vide) * (1 + H["inflation_charges"]) ** (y - 1))
         interets = capital = 0.0
         for _ in range(12):
             if crd > 0.01 and (y - 1) * 12 + _ < n:
@@ -178,11 +209,14 @@ def calculer(p, F):
             report_amort = report_bati + report_meub
             base = res - util
             impot = max(0, base) * (tmi + ps)
+        elif regime == "taux_global":
+            base = loyer - charges - interets - assur - frais_y1
+            impot = max(0, base) * tmi
         else:
             raise ValueError(f"Régime inconnu : {regime}")
         cf = loyer - charges - m * 12 * (1 if (y - 1) * 12 < n else 0) - assur - impot  # frais de banque : financés par le prêt
         valeur = prix * appreciation(y, H["appreciation"])
-        pv = impot_plus_value(F, valeur, prix, fn, travaux, meubles, amort_cumul, y, regime)
+        pv = impot_plus_value(F, valeur, prix, fn, travaux, meubles, amort_cumul, y, regime, X.get("taux_impot_plus_value"))
         revente_nette = valeur * (1 - H["frais_vente"]) - max(0, crd) - pv["impot"]
         flux_tresorerie.append(cf)
         t = tri([-apport] + flux_tresorerie[:-1] + [cf + revente_nette])
@@ -240,6 +274,15 @@ def comparer_dvf(p):
                                                     "distance_m", "score", "motif")} for v in c["retenues"]]}
 
 
+# Données qui décrivent un logement et ne disent rien d'un immeuble entier ou d'un local professionnel
+HORS_LOGEMENT = {"immeuble": ("dpe",), "commerce": ("dpe", "encadrement", "loyers_annonce", "zonage_tlv", "vacance", "irl"),
+                 "bureaux": ("dpe", "encadrement", "loyers_annonce", "zonage_tlv", "vacance", "irl")}
+
+
+def _nombre_lots(p):
+    return len((p.get("location") or {}).get("lots") or []) or (p.get("immeuble") or {}).get("lots")
+
+
 def donnees_publiques(p, F, interroger):
     """Données publiques (fournies dans le projet, ou interrogées avec --donnees) et ce qu'elles changent.
 
@@ -248,6 +291,8 @@ def donnees_publiques(p, F, interroger):
     from immo_commun import donnees as DP
     pub = p.get("donnees_publiques")
     b = p.get("bien") or {}
+    if (p.get("fiscalite") or {}).get("regime") == "taux_global" and b.get("pays"):   # hors de France : aucune source française
+        return {}, []
     if pub is None and interroger:
         bien = dict(b)
         if (bien.get("lat") is None or not bien.get("code_commune")) and bien.get("adresse"):
@@ -256,12 +301,19 @@ def donnees_publiques(p, F, interroger):
             if g:
                 bien.update(lat=g["lat"], lon=g["lon"], code_commune=g["code_commune"], adresse_normalisee=g["label"])
         bien.setdefault("meuble", str((p.get("fiscalite") or {}).get("regime", "")).startswith("lmnp"))
+        if bien.get("type") == "immeuble":   # carte des loyers et encadrement : lus pour la surface moyenne d'un lot
+            n_lots = _nombre_lots(p)
+            bien["pieces"] = 2 if n_lots and bien.get("surface") and bien["surface"] / n_lots <= 45 else 3
         pub = DP.collecter(bien, "renta")
+        pub = {k: v for k, v in pub.items() if k not in HORS_LOGEMENT.get(b.get("type"), ())}
     pub = pub or {}
     notes = []
     L = p.setdefault("location", {})
     tf = pub.get("taxe_fonciere") or {}
-    if L.get("taxe_fonciere") is None:
+    if b.get("type") in ("commerce", "bureaux") and L.get("taxe_fonciere") is None:
+        notes.append("Taxe foncière non saisie : elle ne s'estime pas pour un local professionnel et compte pour zéro. "
+                     "Vérifiez dans le bail si elle est refacturée au locataire.")
+    elif L.get("taxe_fonciere") is None:
         if tf.get("etat") == "ok" and b.get("surface"):
             E = F["taxe_fonciere_estimation"]
             L["taxe_fonciere"] = DP.estimer_taxe_fonciere(tf["valeur"], b["surface"], b.get("type"),
@@ -283,10 +335,11 @@ def donnees_publiques(p, F, interroger):
     enc_ok = enc.get("etat") == "ok" and enc["valeur"]
     ref_saisi = L.get("loyer_reference_majore_m2") or 0
     plaf = ref_saisi if ref_saisi > 0 else (enc["detail"].get("plafond") if enc_ok else None)
-    if plaf and b.get("surface") and L.get("loyer_mensuel_hc"):
-        plafond_mens = plaf * b["surface"]
+    louee = b.get("surface_louee") or b.get("surface")
+    if plaf and louee and L.get("loyer_mensuel_hc"):
+        plafond_mens = plaf * louee
         if L["loyer_mensuel_hc"] > plafond_mens * 1.005:
-            m2 = L["loyer_mensuel_hc"] / b["surface"]
+            m2 = L["loyer_mensuel_hc"] / louee
             origine = ("saisi, arrêté préfectoral" if ref_saisi > 0
                        else f"quartier {enc['detail'].get('quartier')}, {enc['millesime']}")
             manque = (L["loyer_mensuel_hc"] - plafond_mens) * 12
@@ -320,18 +373,23 @@ def main(argv=None):
         p = json.load(f)
     with open(a.fiscalite, encoding="utf-8") as f:
         F = yaml.safe_load(f)
-    from immo_commun import types_bien as TB
-    try:  # le moteur calcule un logement ; un immeuble de rapport se traite lot par lot
-        TB.normaliser(p.setdefault("bien", {}))
-    except TB.TypeNonCouvert as e:
-        sys.exit(f"Projet refusé : {e}. Pour un immeuble de rapport, étudiez chaque lot séparément.")
+    import dossier as D
+    try:  # types, état locatif, mode hors de France, réglages propres aux locaux professionnels
+        prep = D.preparer(p, F)
+    except D.Refus as e:
+        sys.exit(f"Projet refusé : {e}")
     pub, notes_pub = donnees_publiques(p, F, a.donnees)
     ind, annees, alertes, H = calculer(p, F)
-    alertes = sorted(set(alertes) | set(notes_pub))
-    avec_dvf = a.dvf or p.get("dvf_fichiers")
-    marche = comparer_dvf(p) if avec_dvf and (p.get("bien") or {}).get("adresse") else p.get("marche")
+    alertes = sorted(set(alertes) | set(notes_pub) | set(prep["notes"]))
+    # Murs et bureaux : DVF ne publie ni loyer ni surface pondérée, aucune comparaison honnête n'en sort.
+    avec_dvf = (a.dvf or p.get("dvf_fichiers")) and not prep["etranger"] and p["bien"]["type"] not in D.PROFESSIONNELS
+    marche = comparer_dvf(D.pour_dvf(p)) if avec_dvf and (p.get("bien") or {}).get("adresse") else p.get("marche") if isinstance(p.get("marche"), dict) else None
+    try:
+        extra = D.analyser(p, F, calculer, ind, annees, H, pub, marche, prep)
+    except D.Refus as e:
+        sys.exit(f"Projet refusé : {e}")
     with open(os.path.join(a.sortie, "resultat.json"), "w", encoding="utf-8") as f:
-        json.dump({"indicateurs": ind, "annees": annees, "alertes": alertes, "marche": marche, "donnees_publiques": pub},
+        json.dump({"indicateurs": ind, "annees": annees, "alertes": alertes, "marche": marche, "donnees_publiques": pub, **extra["resultat"]},
                   f, ensure_ascii=False, indent=1)
 
     b = p.get("bien") or {}
@@ -375,12 +433,14 @@ def main(argv=None):
             f"{marche['n']} ventes comparables à moins de {marche['rayon_m']} m : médiane {nombre(marche['mediane'])} €/m² "
             f"(la moitié entre {nombre(marche['q1'])} et {nombre(marche['q3'])} €/m²)."
             + (f" Le prix demandé est {'au-dessus' if ecart > 0 else 'en dessous'} de la médiane de {pct(abs(ecart), 0, False)}." if ecart is not None else "")
+            + (" Ces ventes sont des appartements vendus à l'unité : un immeuble se vend en bloc, à un autre prix au m²."
+               if b.get("type") == "immeuble" else "")
             + " Source : DVF (DGFiP), data.gouv.fr."}]}
     if alertes:
         secs["alertes"] = {"titre": "Points d'attention", "blocs": [{"type": "liste", "elements": alertes}]}
     from immo_commun import marche as M
     try:  # étude de marché sourcée (marche.json), rubrique omise sans fichier
-        note = M.charger(M.chemin(a.projet, a.sortie, p.get("marche")))
+        note = M.charger(M.chemin(a.projet, a.sortie, p["marche"] if isinstance(p.get("marche"), str) else None))
     except ValueError as e:
         sys.exit(f"Étude de marché refusée : {e}")
     if note:
@@ -391,13 +451,16 @@ def main(argv=None):
     secs["avertissement"] = {"titre": "Avertissement", "blocs": [{"type": "texte", "texte": F["meta"]["avertissement"]}]}
     rapport = {"titre": p.get("titre") or "Étude de rentabilité locative", "sous_titre": b.get("adresse"),
                "date": dt.date.today().strftime("%d/%m/%Y"), "sections": secs}
+    secs.update(D.generique(extra["sections"]))
     # Même document que le rapport d'investissement exporté par l'appli ; `--generique` garde la mise en page du modèle.
-    rapport["app"] = APP.construire(p, F, calculer, pub, marche)
+    rapport["app"] = APP.construire(p, F, calculer, pub, marche, prep=prep, ajouts=extra["sections"])
+    if prep["etranger"]:
+        rapport = D.en_devise(rapport, prep["devise"])
     with open(os.path.join(a.sortie, "rapport.json"), "w", encoding="utf-8") as f:
         json.dump(rapport, f, ensure_ascii=False, indent=1)
     tri_txt = pct(ind["tri_horizon"], 1, False) if ind["tri_horizon"] is not None else "—"
     print(f"Rendement brut {pct(ind['rendement_brut'], 2, False)}, net {pct(ind['rendement_net'], 2, False)}, "
-          f"cash-flow {euros(ind['cash_flow_mensuel_an1'])}/mois, TRI {ind['horizon']} ans {tri_txt} → {a.sortie}/rapport.json")
+          f"cash-flow {D.en_devise(euros(ind['cash_flow_mensuel_an1']), prep['devise'])}/mois, TRI {ind['horizon']} ans {tri_txt} → {a.sortie}/rapport.json")
 
 
 if __name__ == "__main__":
