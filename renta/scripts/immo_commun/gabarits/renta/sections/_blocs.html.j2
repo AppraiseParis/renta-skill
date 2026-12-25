@@ -1,0 +1,6 @@
+{#- Sections du dossier investisseur (scripts/dossier.py) : blocs texte, liste et tableau, texte échappé. -#}
+<h2>{{ s.titre }}</h2>{% for b in s.blocs %}{% if b.titre %}<h3>{{ b.titre }}</h3>{% endif %}
+{%- if b.type == "texte" %}<p>{{ b.texte }}</p>
+{%- elif b.type == "liste" %}<ul>{% for x in b.elements %}<li>{{ x }}</li>{% endfor %}</ul>
+{%- elif b.type == "tableau" %}<table class="data" style="font-size:9.5pt;">{% if b.largeurs %}<colgroup>{% for w in b.largeurs %}<col style="width:{{ (w * 100)|round(1) }}%;">{% endfor %}</colgroup>{% endif %}<thead><tr>{% for c in b.colonnes %}<th>{{ c }}</th>{% endfor %}</tr></thead><tbody>{% for l in b.lignes %}<tr>{% for c in l %}{% if loop.first %}<th>{{ c }}</th>{% else %}<td{% if c|string|length < 17 %} style="white-space:nowrap;"{% endif %}>{{ c }}</td>{% endif %}{% endfor %}</tr>{% endfor %}</tbody></table>{% if b.note %}<p class="small">{{ b.note }}</p>{% endif %}
+{%- endif %}{% endfor %}

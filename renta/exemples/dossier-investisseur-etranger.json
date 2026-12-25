@@ -1,0 +1,14 @@
+{
+  "titre": "Analyse d'un dossier investisseur hors de France (exemple fictif)",
+  "bien": {"adresse": "1200 Sample Street SW, Atlanta, GA", "ville": "Atlanta", "pays": "États-Unis", "devise": "USD", "type": "maison", "surface": 1450, "surface_unite": "sqft"},
+  "achat": {"prix": 215000, "travaux": 18000, "frais_notaire": 6500},
+  "financement": {"apport": 85000, "taux": 0.0725, "duree_ans": 30, "assurance_taux": 0},
+  "location": {"loyer_mensuel_hc": 1750, "taxe_fonciere": 2900, "assurance_pno": 1500, "gestion_pct": 0.09},
+  "projection": {"horizon": 10},
+  "dossier_vendeur": {
+    "document": "investor-deck.pdf",
+    "chiffres": {"loyer_annuel": 21000, "charges_annuelles": 4400, "rendement_brut": 0.098, "rendement_net": 0.077, "cash_flow_mensuel": 350,
+                 "tri": 0.16, "appreciation": 0.045, "valeur_marche": 260000, "horizon": 10},
+    "charges_incluses": ["taxe_fonciere", "assurance_pno"]
+  }
+}

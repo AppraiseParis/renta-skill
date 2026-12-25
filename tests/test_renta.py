@@ -141,7 +141,7 @@ class TestEtudeMarche(unittest.TestCase):
         import tempfile
         tmp = tempfile.mkdtemp()
         with open(os.path.join(tmp, "p.json"), "w", encoding="utf-8") as f:
-            json.dump({**PROJET, "bien": {"type": "commerce"}}, f)
+            json.dump({**PROJET, "bien": {"type": "hôtel"}}, f)
         r = subprocess.run([sys.executable, os.path.join(SKILL, "scripts", "renta.py"), os.path.join(tmp, "p.json"),
                             "--sortie", os.path.join(tmp, "s")], capture_output=True, text=True)
         self.assertNotEqual(r.returncode, 0)

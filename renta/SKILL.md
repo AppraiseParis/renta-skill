@@ -1,6 +1,6 @@
 ---
 name: renta
-description: Rentabilité d'un investissement locatif en France pour un particulier. À partir d'une annonce ou de quelques chiffres (prix, loyer, crédit, charges), calcule rendements brut et net, cash-flow mensuel, impôt selon le régime (micro-foncier, foncier réel, micro-BIC, LMNP réel), plus-value et revente année par année, TRI, et compare le prix aux ventes du quartier (DVF). Produit une étude PDF ou Excel.
+description: Rentabilité d'un investissement locatif (appartement, maison, immeuble de rapport, commerce, bureaux) et contrôle d'un dossier d'investisseur. À partir d'une plaquette, d'une annonce ou de quelques chiffres (prix, loyer, crédit, charges), calcule rendements brut et net, cash-flow mensuel, impôt selon le régime (micro-foncier, foncier réel, micro-BIC, LMNP réel), plus-value et revente année par année, TRI, et compare le prix aux ventes du quartier (DVF). Refait les chiffres annoncés par un vendeur, signale les charges oubliées et chiffre les scénarios à regarder. Hors de France, calcul seul, avec réserve. Produit une étude PDF ou Excel.
 ---
 
 # Renta, rentabilité locative
@@ -32,6 +32,9 @@ fiscaux sont dans `bareme/fiscalite.yaml`, datés et sourcés.
 ### 1. Partir de ce que l'utilisateur a
 Une annonce (texte, capture, PDF), ou des chiffres en vrac. Relevez : adresse, surface, prix,
 travaux, meublé ou non, loyer espéré, charges de copropriété, taxe foncière.
+
+Si c'est un **dossier d'investisseur** (plaquette, fiche de rendement, présentation), suivez d'abord
+« Dossier d'investisseur » plus bas, puis reprenez ici.
 
 ### 2. Demander ce qui manque, en une fois
 - Apport, taux et durée du crédit (à défaut : 20 ans au taux du moment, dites-le).
@@ -112,8 +115,59 @@ par l'utilisateur, objet, message court), montrez-le, et n'envoyez qu'après son
 Avec un connecteur de messagerie, passez par lui ; en ligne de commande, `python -m immo_commun.envoi`
 depuis `scripts/` (serveur SMTP de l'utilisateur, variables `IMMO_SMTP_*`) n'envoie rien sans `--confirmer`.
 
+## Dossier d'investisseur
+
+L'utilisateur envoie un document qui annonce déjà un rendement. Il veut savoir ce que ces chiffres
+deviennent une fois refaits, et quels scénarios regarder.
+
+**1. Relever.** Lisez tout le document, page par page, tableaux et petites lignes compris. La liste des
+champs est dans `references/fiche-dossier.yaml`. Avec une clé d'API, en ligne de commande :
+`python -m immo_commun.extraction dossier.pdf --fiche ../references/fiche-dossier.yaml` depuis `scripts/`.
+Pour chaque valeur, gardez le document, la page et la citation exacte. Ce qui n'est pas écrit reste absent.
+
+**2. Demander.** L'adresse d'abord, si elle manque : le script refuse de continuer sans elle, et vous ne la
+déduisez jamais d'une photo ou d'un plan. Demandez dans le même message le financement, la tranche
+d'imposition et la durée de détention de l'utilisateur.
+
+**3. Écrire le projet.** Même format que d'habitude, plus un bloc `dossier_vendeur`. Partez de
+`exemples/dossier-investisseur-immeuble.json`, `-commerce.json` ou `-etranger.json`.
+- `dossier_vendeur.chiffres` : ce que le dossier **annonce** (`loyer_annuel`, `charges_annuelles`, `revenu_net`,
+  `rendement_brut`, `rendement_net`, `cash_flow_mensuel`, `dscr`, `tri`, `appreciation`, `valeur_marche`…),
+  chacun en nombre ou en `{"valeur", "source": {"doc", "page"}}`. Pourcentages en décimal : 0.081 pour 8,1 %.
+- `dossier_vendeur.charges_incluses` : les postes que le dossier dit avoir comptés. Omettez la clé s'il ne le dit pas.
+- `dossier_vendeur.lus` : la provenance des données reprises dans le projet, par exemple
+  `"achat.prix": {"doc": "plaquette.pdf", "page": 1, "citation": "Prix : 495 000 €"}`.
+- N'écrivez pas les hypothèses du vendeur (hausse des prix, vacance nulle) dans `projection` ou `location` :
+  elles vont dans `chiffres`. Le script les compare aux siennes.
+
+**4. Lancer** avec `--dvf --donnees` en France. Le rapport ajoute : ce que dit le dossier face au recalcul, le
+dossier vérifié avec ses propres chiffres, les postes oubliés, les scénarios, les prix d'achat où les comptes
+changent, l'origine de chaque donnée, les pièces à demander.
+
+**5. Expliquer** sans prendre parti. Dites ce qui est juste, ce qui est plus favorable que le recalcul et ce qui
+est invérifiable. Un écart n'est pas une preuve de tromperie : c'est une hypothèse à faire justifier. Ne
+présentez aucun scénario comme probable et ne conseillez ni d'acheter ni un prix d'offre.
+
+### Immeuble, commerce, bureaux
+- **Immeuble** (`"type": "immeuble"`) : décrivez les lots dans `location.lots`
+  (`nom`, `surface`, `loyer_mensuel`, `occupe`, `echeance`, `loyer_marche_mensuel`). Le calcul retient les loyers
+  en place ; un lot vacant ne compte que dans le scénario de relocation, au loyer donné par l'utilisateur.
+- **Commerce** (murs) : bloc `commerce` avec les surfaces par zone (`zones`), la valeur locative
+  (`valeur_locative_m2`, par m² pondéré et par an), les années de bail restantes (`annees`) et `taux`.
+- **Bureaux** : bloc `bureaux` avec `loyer_m2`, `annees` et `taux`.
+- Le taux de capitalisation (en %, `taux_capitalisation` pour un immeuble) vient de l'utilisateur, avec sa source
+  dans `source_taux`. N'en proposez pas. S'il le fournit, le moteur d'Expertisia calcule la valeur par le revenu ;
+  sinon, l'étude montre seulement le taux que donne le prix demandé.
+- Régimes : foncier réel ou micro-foncier. Pas de LMNP pour un commerce ou des bureaux. Pas de note sur 100.
+
+### Bien hors de France
+Renseignez `bien.pays` et `bien.devise`, et `"surface_unite": "sqft"` si besoin. Le calcul se fait avec les seuls
+chiffres du dossier : ni ventes comparables, ni loyer de référence, ni données publiques, ni fiscalité locale. Un
+taux d'impôt global peut être fourni (`fiscalite.taux_impot_global`) ; sinon tout est avant impôt. **Dites la réserve
+en tête de votre réponse**, avant les chiffres, et n'utilisez pas `--dvf` ni `--donnees`.
+
 ## Limites à dire
-- Logement seulement. Le script vérifie le type : studio, duplex, triplex, loft et souplex sont des appartements (loft et souplex marqués atypiques), pavillon et villa des maisons ; tout autre type est refusé avec le message « type non couvert par cette version ». Un immeuble de rapport s'étudie lot par lot.
+- Types couverts : appartement, maison, immeuble de rapport, commerce (murs), bureaux. Le script vérifie le type : studio, duplex, triplex, loft et souplex sont des appartements (loft et souplex marqués atypiques), pavillon et villa des maisons ; tout autre type est refusé avec le message « type non couvert par cette version ». Hôtel, terrain et fonds de commerce ne sont pas couverts.
 - Simulation indicative : pas de quotient familial, pas de suivi fin des déficits, résidence
   principale non traitée. Pour un montage en SCI ou un cas complexe, un comptable.
 - Les hypothèses de valorisation du bien et des loyers pèsent lourd sur le TRI : montrez-les.

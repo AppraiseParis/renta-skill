@@ -2,7 +2,7 @@
 
 # Renta
 
-Renta calcule la rentabilité d'un investissement locatif en France, de l'annonce à la revente, avec la source de chaque règle fiscale.
+Renta calcule la rentabilité d'un investissement locatif, de l'annonce à la revente, avec la source de chaque règle fiscale. Il refait aussi les chiffres d'un dossier d'investisseur.
 
 > Avant usage, lisez [l'avertissement](AVERTISSEMENT.md).
 
@@ -12,7 +12,13 @@ Les particuliers qui préparent un achat locatif et veulent des chiffres vérifi
 
 ## Ce que fait le skill
 
-**Les biens.** Appartements et maisons, en location nue ou meublée. Studio, duplex, triplex, loft et souplex comptent comme appartements, pavillon et villa comme maisons ; tout autre type est refusé (« type non couvert par cette version »). Un immeuble de rapport s'étudie lot par lot.
+**Les biens.** Appartements et maisons en location nue ou meublée, immeubles de rapport, murs de commerce et bureaux. Studio, duplex, triplex, loft et souplex comptent comme appartements, pavillon et villa comme maisons ; tout autre type est refusé (« type non couvert par cette version »).
+
+**Le dossier d'investisseur.** Donnez la plaquette ou la fiche du vendeur (PDF ou captures). Le skill relève les chiffres avec leur page et les refait. Le rapport montre les écarts, vérifie le dossier avec ses propres chiffres et liste les charges qu'il ne compte pas. Il chiffre ensuite les scénarios à regarder (départ d'un locataire, loyer ramené à la référence, prix stable, crédit plus cher, travaux plus chers) et finit par les pièces à demander. L'adresse doit figurer au dossier ; sinon l'assistant vous la demande.
+
+**Immeuble, commerce, bureaux.** L'état locatif se saisit lot par lot et les lots vacants ne comptent pas dans le loyer. Si vous fournissez un taux de capitalisation, la valeur par le revenu est calculée avec le moteur d'Expertisia. Sans taux, l'étude indique celui que donne le prix demandé.
+
+**Hors de France.** Le skill refait les calculs avec les chiffres du dossier, dans sa devise. Il n'a ni ventes comparables, ni loyers de référence, ni fiscalité locale : une réserve en tête du rapport le dit.
 
 **Le calcul.** `renta/scripts/renta.py`, déterministe : le même projet donne toujours le même résultat. Il calcule le coût total de l'achat (frais de notaire, travaux, meubles), le crédit (mensualité, assurance, frais de dossier et de garantie), le rendement brut et net, l'effort d'épargne mois par mois, et une projection année par année jusqu'à la revente : impôt sur les loyers, plus-value et son impôt, gain net, TRI.
 
@@ -111,7 +117,7 @@ Les trois s'installent d'un coup depuis [AppraiseParis/immo-skills](https://gith
 |---|---|---|---|
 | Pour qui | particuliers investisseurs | agents et mandataires | experts, notaires, fiscalistes |
 | Question posée | l'investissement locatif est-il rentable ? | à quel prix mettre le bien en vente ? | quelle est la valeur vénale, défendable ? |
-| Biens | appartement, maison (immeuble lot par lot) | appartement, maison | onze types : logement, immeuble, terrain, commerce, bureaux, hôtel, exploitation, exception, rural, viager |
+| Biens | appartement, maison, immeuble, commerce, bureaux | appartement, maison | onze types : logement, immeuble, terrain, commerce, bureaux, hôtel, exploitation, exception, rural, viager |
 | Calcul | rentabilité, crédit, fiscalité (4 régimes), revente, TRI, notation sur 100 | moteur de l'application Expertisia, réglages par questions fermées | moteur de l'application Expertisia, curseurs réglés par l'expert |
 | Méthodes de valeur | prix comparé aux ventes DVF du quartier | comparaison, capitalisation si loué | toutes celles de la Charte de l'expertise, pondérées |
 | Résultat | cash-flow, rendements, DSCR, scénarios, note | valeur, fourchette ± 8 %, prix de présentation, fiabilité | valeur vénale, fourchette, décotes justifiées, réserves |
@@ -119,7 +125,7 @@ Les trois s'installent d'un coup depuis [AppraiseParis/immo-skills](https://gith
 | Âge de la population | note : malus si plus de seniors que de jeunes | ligne de contexte | ligne de contexte |
 | Logements, emploi, revenus (INSEE) | note : chômage réel, malus si chômage ou vacance élevés | ligne de contexte | ligne de contexte |
 | Note de secteur renta.immo | dans la note sur 100 | rubrique facultative, au choix de l'agent | rubrique facultative, au choix de l'expert |
-| Lecture des pièces | annonce | annonce, DPE, titre, plans, notes de visite | titre, diagnostics, bail, PV d'AG, plans, comptes ; extraits surlignés en annexe |
+| Lecture des pièces | annonce, dossier d'investisseur | annonce, DPE, titre, plans, notes de visite | titre, diagnostics, bail, PV d'AG, plans, comptes ; extraits surlignés en annexe |
 | Rapport | PDF d'étude d'investissement + Excel | PDF d'avis de valeur + Excel | PDF de rapport d'expertise ou d'avis court + Excel |
 | Envoi par e-mail | oui, après accord | oui, au vendeur, après accord | oui, après accord |
 
@@ -145,7 +151,10 @@ Les règles fiscales sont dans `bareme/fiscalite.yaml`, avec leur date et leur s
 | `bareme/fiscalite.yaml` | paramètres fiscaux et hypothèses par défaut |
 | `scripts/renta.py` | le calcul |
 | `modeles/` | trame de l'étude |
-| `exemples/projet-exemple.json` | un projet pour essayer |
+| `scripts/dossier.py` | la comparaison avec un dossier d'investisseur et les scénarios |
+| `scripts/moteur_app/` | le moteur des immeubles, commerces et bureaux, copié d'Expertisia |
+| `references/fiche-dossier.yaml` | les champs à relever dans un dossier |
+| `exemples/` | un projet simple et trois dossiers d'investisseur fictifs |
 
 ## Personnaliser le rapport
 
@@ -326,11 +335,15 @@ n'affirmons pas que les données restent en Europe.
 
 ## Limites
 
+Pour un immeuble, un commerce ou des bureaux, l'étude ne donne pas de note sur 100 et aucune vente publique ne permet de comparer le prix. Hors de France, ni le prix ni le loyer ne sont vérifiés.
+
 Simulation indicative : pas de quotient familial, report de déficit simplifié, résidence principale non traitée. Pour une SCI ou un cas complexe, voyez un comptable.
 
 ## Le socle commun
 
-`renta/scripts/immo_commun/` est partagé par les trois skills (Renta, AVM, Expertisia) et recopié à l'identique dans chacun pour qu'ils s'installent seuls. Il contient l'interrogation des ventes DVF, le géocodage, le chargement des fichiers YAML, la consigne de lecture des pièces, l'export PDF (thèmes `rapport_html.py` et `themes/`, polices sous licence OFL) et Excel et l'envoi par e-mail. Il porte aussi le choix des comparables (`selection.py`), l'étude de marché (`marche.py`) et les données publiques (`donnees.py`). Sa version est dans `immo_commun/VERSION`. Une correction faite ici doit être reportée dans les deux autres dépôts.
+`renta/scripts/immo_commun/` est partagé par les trois skills (Renta, AVM, Expertisia) et recopié à l'identique dans chacun pour qu'ils s'installent seuls. Il contient l'interrogation des ventes DVF, le géocodage, le chargement des fichiers YAML, la consigne de lecture des pièces, l'export PDF (thèmes `rapport_html.py` et `themes/`, polices sous licence OFL) et Excel et l'envoi par e-mail. Il porte aussi le choix des comparables (`selection.py`), l'étude de marché (`marche.py`) et les données publiques (`donnees.py`). Sa version est dans `immo_commun/VERSION`. Une correction faite ici doit être reportée dans les deux autres dépôts, sauf les gabarits `gabarits/renta/`, propres à ce skill.
+
+Le moteur des immeubles, commerces et bureaux est une copie de celui d'Expertisia. `python outils/synchro_moteur.py --expertisia ../expertisia-skill` signale un écart, et `--maj` recopie.
 
 ## Tests
 

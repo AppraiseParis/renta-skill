@@ -150,8 +150,11 @@ def scenario(p, F, calculer, loyer, dtaux, vacance_pct):
     return s
 
 
-def construire(p, F, calculer, pub, marche, marque_nom=None):
-    pub = pub or {}
+def construire(p, F, calculer, pub, marche, marque_nom=None, prep=None, ajouts=None):
+    """`prep` : contexte du dossier (dossier.preparer) ; `ajouts` : sections propres au dossier (dossier.analyser).
+    Sans eux, le document est celui de l'appli pour un logement."""
+    pub, prep = pub or {}, prep or {}
+    noter, etranger = prep.get("noter", True), prep.get("etranger", False)
     b = p.get("bien") or {}
     A, Fi, L, X = p["achat"], p["financement"], p["location"], p.get("fiscalite") or {}
     v = indicateurs(p, F, calculer)
@@ -159,7 +162,9 @@ def construire(p, F, calculer, pub, marche, marque_nom=None):
     hz_n = len(annees)
     surface = b.get("surface")
     adresse = (b.get("adresse") or "—").replace(",", "")
-    ville = adresse.split(" ")[-1] if adresse != "—" else "—"
+    ville = b.get("ville") or (adresse.split(" ")[-1] if adresse != "—" else "—")
+    if etranger:
+        ville = ", ".join(x for x in (b.get("ville"), b.get("pays")) if x)
     prix_m2 = ind["cout_total"] / surface if surface else None          # fin_prixM2 : coût total / surface
     prix_m2_hors = A["prix"] / surface if surface else None
     regime = ind["regime"]
@@ -168,9 +173,11 @@ def construire(p, F, calculer, pub, marche, marque_nom=None):
     # Références de marché disponibles
     la = pub.get("loyers_annonce") or {}
     loyer_m2_marche = la["valeur"] if la.get("etat") == "ok" else None
-    loyer_marche = loyer_m2_marche * surface if loyer_m2_marche and surface else None
+    louee = b.get("surface_louee") or surface
+    loyer_marche = loyer_m2_marche * louee if loyer_m2_marche and louee else None
     loyer_vs = L["loyer_mensuel_hc"] / loyer_marche - 1 if loyer_marche else None
     dvf_med = marche.get("mediane") if marche and marche.get("n") else None
+    dvf_lib = "médiane DVF, appartements vendus à l'unité" if b.get("type") == "immeuble" else "médiane DVF"
     prix_vs_dvf = prix_m2_hors / dvf_med - 1 if dvf_med and prix_m2_hors else None
     tlv = pub.get("zonage_tlv") or {}
     tendue = tlv.get("etat") == "ok" and bool(tlv.get("valeur"))
@@ -234,6 +241,8 @@ def construire(p, F, calculer, pub, marche, marque_nom=None):
         ["DPE/Régl.", "DPE réglementaire", defaut(dpe, dpe_n), 3 if dpe_n in "ABCD" else 1 if dpe_n == "E" else 0, "A-D→3, E→1, F/G→0", "—"],
         ["DPE/Régl.", "Risque Géorisques", "Modéré (défaut)", 2, "Faible/Modéré→2, Fort→0", "OK"],
     ]
+    if not noter:      # la notation est réglée pour un logement en France : ailleurs, elle n'aurait pas de sens
+        rows = []
     total = sum(r[3] for r in rows)
     cats = {}
     for r in rows:
@@ -248,7 +257,16 @@ def construire(p, F, calculer, pub, marche, marque_nom=None):
     # ── synthèse : renderHeadlineAnalyste + investSyntheseDeterministe
     cf, irr = v["cf_m"], v["tri"]
     dscr = v["dscr"] if v["dscr"] is not None else INF  # sans emprunt, la dette est couverte
-    if total >= 65 and dscr >= 1.20 and cf >= 0:
+    if not noter:
+        apres = "avant impôt" if etranger and not X.get("taux_impot_global") else "après impôt"
+        cls, icon = ("go", "✅") if dscr >= 1.20 and cf >= 0 else ("warn", "⚠️") if dscr >= 1.0 and cf >= -0.1 * v["loyer_pot"] / 12 else ("no", "🛑")
+        lib = {"go": "Le projet s'autofinance aux hypothèses retenues", "warn": "Équilibre fragile aux hypothèses retenues",
+               "no": "Les loyers ne couvrent pas le projet aux hypothèses retenues"}[cls]
+        msg = (f"<strong>{lib}</strong> — cash-flow {fmtE(cf)}/mois {apres}" + (f", DSCR {fmtX(dscr)}" if v["dscr"] is not None else ", sans emprunt")
+               + (f", TRI {fmtPct(irr, 1)} sur {hz_n} ans" if irr is not None else "") + "."
+               + (" <strong>Bien hors de France : prix et loyer non vérifiés, aucune donnée comparable. Lisez la réserve.</strong>" if etranger else
+                  " Prix non comparé à des ventes similaires : lisez la section sur ce que l'étude ne vérifie pas."))
+    elif total >= 65 and dscr >= 1.20 and cf >= 0:
         cls, icon = "go", "✅"
         msg = (f"<strong>Feu vert investisseur</strong> — score {total}/100, " + (f"TRI {fmtPct(irr, 1)} sur {hz_n} ans, " if irr is not None else "")
                + f"cash-flow {fmtE(cf)}/mois positif, DSCR {fmtX(dscr)} confortable. À négocier le prix pour optimiser.")
@@ -283,7 +301,7 @@ def construire(p, F, calculer, pub, marche, marque_nom=None):
         alertes.append((50, f"<strong>Endettement élevé</strong> — LTV {Fp(v['ltv'], 0)} : peu de marge en cas de baisse des prix."))
     alertes = [t for _, t in sorted(alertes, key=lambda a: -a[0])]
     forces = []
-    if prix_vs_dvf is not None and abs(prix_vs_dvf) < 0.05:
+    if noter and prix_vs_dvf is not None and abs(prix_vs_dvf) < 0.05:
         forces.append(f"Prix cohérent avec le marché — {Fp(prix_vs_dvf)} d'écart à la médiane DVF ({fmtE(dvf_med)}/m²).")
     if loyer_vs is not None and abs(loyer_vs) < 0.05:
         forces.append(f"Loyer aligné sur le marché ({Fp(loyer_vs)}) : hypothèse locative prudente.")
@@ -293,6 +311,8 @@ def construire(p, F, calculer, pub, marche, marque_nom=None):
     faibles = " · ".join(f"{c['nom']} {c['score']}/{c['max']}" for c in sorted(cl, key=lambda c: c["score"] / c["max"])[:3])
     constat = ("indicateurs majoritairement favorables" if total >= 65 else "indicateurs contrastés" if total >= 50
                else "indicateurs majoritairement défavorables")
+    if not noter:
+        constat, faibles = None, None
     opti = sc[2]["_cf"]
     srcs = ["DVF"] if dvf_med else []
     for k, lib in (("loyers_annonce", "DHUP"), ("dpe", "ADEME"), ("taxe_fonciere", "DGFiP"), ("population", "INSEE")):
@@ -303,14 +323,14 @@ def construire(p, F, calculer, pub, marche, marque_nom=None):
               "effort": fmtE(v["effort"]) if v["effort"] > 0 else None, "effort_annees": v["effort_annees"], "bascule": v["bascule"],
               "point_mort": fmtE(v["point_mort"]) if v["point_mort"] > 0 else None,
               "marge_point_mort": (("+" if v["marge_point_mort"] >= 0 else "−") + f"{abs(v['marge_point_mort']) * 100:.0f} %") if v["marge_point_mort"] is not None else None,
-              "score": total, "constat": constat, "faibles": faibles,
+              "score": total if noter else None, "constat": constat, "faibles": faibles,
               "verdict": [["Cash-flow mensuel net", f"<strong>{fmtE(cf)}</strong>"],
                           ["Rendement net-net", f"<strong>{Fp(ind['rendement_net_net'], 2)}</strong>"],
                           [f"TRI à {hz_n} ans", f"<strong>{Fp(irr)}</strong>"],
-                          ["Prix au m²", fmtE(prix_m2) + (f" — {Fp(prix_vs_dvf)} vs médiane DVF" if prix_vs_dvf is not None else "")],
+                          ["Prix au m²", fmtE(prix_m2) + (f" — {Fp(prix_vs_dvf)} vs {dvf_lib}" if prix_vs_dvf is not None else "")],
                           ["DSCR", virg(fmtX(dscr))]],
               "alertes": alertes, "forces": forces,
-              "phrase_scen": f"Même au scénario optimiste, le cash-flow annuel reste {'négatif' if opti < 0 else 'positif'}.",
+              "phrase_scen": None if not noter and opti >= 0 else f"Même au scénario optimiste, le cash-flow annuel reste {'négatif' if opti < 0 else 'positif'}.",
               "sources_methode": ", ".join(srcs) if srcs else "aucune interrogée"})
 
     # ── hypothèses face au marché : investValidationRows
@@ -320,8 +340,8 @@ def construire(p, F, calculer, pub, marche, marque_nom=None):
     if loyer_marche:
         val.append(["Loyer retenu", f"{fmtE(L['loyer_mensuel_hc'])}/mois", f"{fmtE(loyer_marche)}/mois (DHUP, {esc(la['detail'].get('commune', ''))})", fe(loyer_vs), lect(loyer_vs)])
     if dvf_med:
-        val.append(["Prix au m²", f"{fmtE(prix_m2_hors)}/m²", f"{fmtE(dvf_med)}/m² (médiane DVF)", fe(prix_vs_dvf), lect(prix_vs_dvf)])
-    if v["loyer_pot"]:
+        val.append(["Prix au m²", f"{fmtE(prix_m2_hors)}/m²", f"{fmtE(dvf_med)}/m² ({dvf_lib})", fe(prix_vs_dvf), lect(prix_vs_dvf)])
+    if noter and v["loyer_pot"]:
         val.append(["Charges de copropriété", f"{copro_r * 100:.0f} % des loyers", "≤ 25 % (repère)", "—",
                     "faibles" if copro_r <= 0.15 else "dans la norme" if copro_r <= 0.25 else "élevées"])
     if val:
@@ -331,18 +351,22 @@ def construire(p, F, calculer, pub, marche, marque_nom=None):
     nb_p = b.get("pieces")
     type_t = "studio" if nb_p == 1 else (f"T{nb_p}" if nb_p else (b.get("type") or "logement"))
     usage = "investissement locatif"
+    nature = f"{type_t} {b.get('type') or ''}"
+    if not noter:
+        n_lots = len(L.get("lots") or [])
+        nature = (prep["nom_type"][0].upper() + prep["nom_type"][1:]) + (f", {n_lots} lots," if n_lots > 1 else "")
     loyer_str = (f" Loyer mensuel {fmtE(L['loyer_mensuel_hc'])} " + ((f"(au-dessus du marché DHUP de {fmtPct(abs(loyer_vs), 0)})" if loyer_vs > 0.05 else
                  f"(sous le marché DHUP de {fmtPct(abs(loyer_vs), 0)})" if loyer_vs < -0.05 else "(aligné sur le marché DHUP)") if loyer_vs is not None else "") + ".")
-    situation = [f"{type_t} {b.get('type') or ''} de <strong>{fmt(surface)} m²</strong> à <strong>{esc(ville)}</strong>, prix d'achat <strong>{fmtE(A['prix'])}</strong>"
+    situation = [f"{nature}{f' de <strong>{fmt(surface)} m²</strong>' if surface or noter else ''} à <strong>{esc(ville)}</strong>, prix d'achat <strong>{fmtE(A['prix'])}</strong>"
                  + (f" ({fmtE(prix_m2)}/m² coût total)" if prix_m2 else "")
                  + f". Financement : <strong>{fmtE(v['apport'])} d'apport ({round(v['apport'] / A['prix'] * 100)} %)</strong> + <strong>{fmtE(ind['emprunt'])} emprunté</strong>"
                  + f" sur {Fi.get('duree_ans', 20)} ans à {fmtPct(Fi.get('taux', 0.035), 2)} → mensualité {fmtE(ind['mensualite'] + ind['assurance_mensuelle'])}/mois.",
                  f"Usage : <strong>{usage}</strong> en <strong>{esc(regime)}</strong>.{loyer_str}" + (f" DPE {esc(dpe)}." if dpe else "")
                  + f" Détention projetée <strong>{hz_n} ans</strong>, appréciation {fmtPct(H['appreciation']['ct'])} CT / {fmtPct(H['appreciation']['mt'])} MT / {fmtPct(H['appreciation']['lt'])} LT."]
     blocs = [{"titre": None, "surtitre": "Ce dossier tient-il la route ?", "cls": cls, "headline": headline, "paragraphes": situation}]
-    goL, goC = (("Feu vert sous réserve de négociation", "go") if total >= 65 else ("À regarder de près", "warn") if total >= 50 else ("Dossier risqué", "no"))
+    goL, goC = ({"go": "Autofinancé", "warn": "Équilibre fragile", "no": "Déficitaire"}[cls], cls) if not noter else (("Feu vert sous réserve de négociation", "go") if total >= 65 else ("À regarder de près", "warn") if total >= 50 else ("Dossier risqué", "no"))
     tri_a = lambda a: fmtPct(annees[a - 1]["tri"], 1) if len(annees) >= a and annees[a - 1]["tri"] is not None else "—"
-    p1 = [f"<strong>{esc(ville)}</strong> · {esc(b.get('type') or 'appartement')} · score <strong>{total}/100</strong>. {term('IRR')} projeté à <strong>10 ans</strong> {tri_a(10)} · à <strong>15 ans</strong> {tri_a(15)} · à <strong>20 ans</strong> {tri_a(20)}. Patrimoine net à {hz_n} ans <strong>{fmtE(v['patrimoine'])}</strong>, {term('cash multiple')} <strong>{fmtX(v['cash_multiple']) + '×' if v['cash_multiple'] else '—'}</strong>."]
+    p1 = [f"<strong>{esc(ville)}</strong> · {esc(b.get('type') or 'appartement')}{f' · score <strong>{total}/100</strong>' if noter else ''}. {term('IRR')} projeté à <strong>10 ans</strong> {tri_a(10)} · à <strong>15 ans</strong> {tri_a(15)} · à <strong>20 ans</strong> {tri_a(20)}. Patrimoine net à {hz_n} ans <strong>{fmtE(v['patrimoine'])}</strong>, {term('cash multiple')} <strong>{fmtX(v['cash_multiple']) + '×' if v['cash_multiple'] else '—'}</strong>."]
     if cf >= 0 and dscr >= 1.20:
         p1.append(f"Le bien <strong>s'autofinance</strong> : {term('cash-flow')} mensuel positif ({fmtE(cf)}/mois) et {term('DSCR')} {fmtX(dscr)} confortable. La dette est largement couverte par les loyers.")
     elif cf < 0 and dscr < 1.10:
@@ -354,7 +378,7 @@ def construire(p, F, calculer, pub, marche, marque_nom=None):
         p1.append(f"<strong>Effet de {term('levier')} favorable</strong> ({fmtX(lev)}× le {term('Cap Rate')}) : la dette amplifie votre rendement.")
     elif lev is not None and lev < 1:
         p1.append(f"<strong>Effet de {term('levier')} négatif</strong> ({fmtX(lev)}×) : la dette vous coûte plus qu'elle ne rapporte. À taux 0,5 pt plus bas, cela peut basculer favorablement : surveillez les conditions de crédit.")
-    elif prix_vs_dvf is not None:
+    elif noter and prix_vs_dvf is not None:
         p1.append(f"Prix d'achat {'+' + fmtPct(prix_vs_dvf, 1) + ' au-dessus' if prix_vs_dvf >= 0 else fmtPct(prix_vs_dvf, 1) + ' sous'} la médiane DVF ({fmtE(dvf_med)}/m²). " + ("Surcote significative — négocier impératif." if prix_vs_dvf > 0.10 else "Cohérent avec le marché local."))
     cond = []
     if loyer_vs is not None and loyer_vs > 0.08:
@@ -392,7 +416,7 @@ def construire(p, F, calculer, pub, marche, marque_nom=None):
 
     cap = v["cap"] * 100
     p3 = [f"<strong>{term('Cap Rate')} {fmtX(cap)} %</strong> et rendement net <strong>{fmtX(v['rend_net'] * 100)} %</strong>. "
-          + ("Très bon rendement opérationnel pour l'immobilier français résidentiel." if cap >= 5 else "Rendement correct mais sans marge — la moindre vacance pèse vite." if cap >= 3.5 else "Rendement faible : justifier par une plus-value attendue ou une stratégie patrimoniale."),
+          + ("" if not noter else "Très bon rendement opérationnel pour l'immobilier français résidentiel." if cap >= 5 else "Rendement correct mais sans marge — la moindre vacance pèse vite." if cap >= 3.5 else "Rendement faible : justifier par une plus-value attendue ou une stratégie patrimoniale."),
           f"Sur {hz_n} ans, l'{term('IRR')} projeté ressort à <strong>{'n/c' if irr is None else fmtPct(irr, 1)}</strong>"
           + (" — performance solide" if irr is not None and irr >= 0.08 else ", correcte mais pas spectaculaire" if irr is not None and irr >= 0.04 else ", en deçà des standards" if irr is not None else "")
           + f". {term('Cash multiple')} {fmtX(v['cash_multiple']) + '×' if v['cash_multiple'] else '—'} : vous récupérez {fmtX(v['cash_multiple']) if v['cash_multiple'] else '?'} fois votre apport ({term('cash-flow')}s cumulés + revente)."]
@@ -404,7 +428,7 @@ def construire(p, F, calculer, pub, marche, marque_nom=None):
 
     p5 = []
     if loyer_m2_marche:
-        p5.append(f"Loyer marché DHUP : <strong>{loyer_m2_marche:.2f} €/m²</strong> à {esc(la['detail'].get('commune', ville))}. Sur {fmt(surface)} m², cela donne {fmtE(loyer_marche)}/mois. "
+        p5.append(f"Loyer marché DHUP : <strong>{loyer_m2_marche:.2f} €/m²</strong> à {esc(la['detail'].get('commune', ville))}. Sur {fmt(louee)} m²{' loués' if louee != surface else ''}, cela donne {fmtE(loyer_marche)}/mois. "
                   + (f"Votre hypothèse à {fmtE(L['loyer_mensuel_hc'])} surcote de {fmtPct(loyer_vs, 1)} — risque de vacance ou d'encadrement." if loyer_vs > 0.10
                      else f"Votre hypothèse à {fmtE(L['loyer_mensuel_hc'])} sous-cote — marge à exploiter." if loyer_vs < -0.05 else "Votre hypothèse est alignée sur le marché."))
     d_pub = pub.get("dpe") or {}
@@ -430,23 +454,31 @@ def construire(p, F, calculer, pub, marche, marque_nom=None):
 
     decision = ("Très bonne opportunité" if total >= 80 else "Bon dossier, à négocier" if total >= 65 else "Moyen, vigilance" if total >= 50
                 else "Risqué" if total >= 35 else "À éviter sauf stratégie spéciale")
-    tri_c = sorted(cl, key=lambda c: c["score"] / c["max"])
-    p7 = [f"<strong>Score {total}/100 — {decision}.</strong> La pondération suit la doctrine investisseur : rentabilité (30 pts) + sécurité du cash-flow (15) priment sur la qualité du bien (10) et l'environnement (10+10).",
-          f"<strong>Point faible :</strong> {tri_c[0]['nom'].lower()} ({tri_c[0]['score'] / tri_c[0]['max'] * 100:.0f} %). C'est le levier prioritaire d'amélioration ou de négociation.",
-          f"<strong>Point fort :</strong> {tri_c[-1]['nom'].lower()} ({tri_c[-1]['score'] / tri_c[-1]['max'] * 100:.0f} %)."]
-    blocs.append({"titre": "7. Notation détaillée", "paragraphes": p7})
+    if noter:
+        tri_c = sorted(cl, key=lambda c: c["score"] / c["max"])
+        p7 = [f"<strong>Score {total}/100 — {decision}.</strong> La pondération suit la doctrine investisseur : rentabilité (30 pts) + sécurité du cash-flow (15) priment sur la qualité du bien (10) et l'environnement (10+10).",
+              f"<strong>Point faible :</strong> {tri_c[0]['nom'].lower()} ({tri_c[0]['score'] / tri_c[0]['max'] * 100:.0f} %). C'est le levier prioritaire d'amélioration ou de négociation.",
+              f"<strong>Point fort :</strong> {tri_c[-1]['nom'].lower()} ({tri_c[-1]['score'] / tri_c[-1]['max'] * 100:.0f} %)."]
+        blocs.append({"titre": "7. Notation détaillée", "paragraphes": p7})
     S.append({"cle": "analyse", "titre": "Analyse rédigée", "blocs": blocs})
 
     # ── tableaux chiffrés
-    S.append({"cle": "chiffresCles", "titre": "Chiffres clés", "lignes": [
-        ["Score global", f"{total} / 100"], [f"TRI {hz_n} ans", fmtPct(irr, 1)], ["Cash-flow / mois", fmtE(cf)], ["DSCR", fmtX(dscr)],
+    S.append({"cle": "chiffresCles", "titre": "Chiffres clés", "lignes": ([["Score global", f"{total} / 100"]] if noter else []) + [
+        [f"TRI {hz_n} ans", fmtPct(irr, 1)], ["Cash-flow / mois", fmtE(cf)], ["DSCR", fmtX(dscr)],
         ["Cap rate", fmtPct(v["cap"])], ["Cash-on-cash", fmtPct(v["coc"])], ["Prix / m²", fmtE(prix_m2)],
         ["Cash multiple", "×" + fmtX(v["cash_multiple"]) if v["cash_multiple"] is not None else "—"]]
         + ([["Point mort de revente", f"{fmtE(v['point_mort'])} <span class=\"small\">(marge {S[0]['marge_point_mort']})</span>"]] if v["point_mort"] > 0 else [])})
-    saisi = lambda bloc, k: "Saisie" if k in (p.get(bloc) or {}) else "Défaut"
+    lus, injectes = prep.get("lus") or {}, prep.get("injectes") or {}
+
+    def saisi(bloc, k):
+        cle = f"{bloc}.{k}"
+        if cle in lus:
+            page = (lus[cle] or {}).get("page")
+            return "Dossier" + (f", p. {page}" if page else "")
+        return esc(injectes[cle]) if cle in injectes else "Saisie" if k in (p.get(bloc) or {}) else "Défaut"
     hl = lambda k: L[k] if L.get(k) is not None else H[k]
     vac_pct = (L["vacance_mois"] if L.get("vacance_mois") is not None else H["vacance_mois"]) / 12
-    hyp = [["Prix d'achat FAI", fmtE(A["prix"]), "Saisie"], ["Surface", f"{fmt(surface)} m²", "Saisie" if surface else "Défaut"],
+    hyp = [["Prix d'achat FAI", fmtE(A["prix"]), saisi("achat", "prix")], ["Surface", f"{fmt(surface)} m²", saisi("bien", "surface")],
            ["État à l'achat", "Neuf / VEFA" if A.get("neuf") else "Ancien", saisi("achat", "neuf")],
            ["Frais de notaire", fmtPct((ind["cout_total"] - A["prix"] - ind["travaux_avec_imprevus"] - A.get("meubles", 0) - A.get("frais_agence", 0) - Fi.get("frais_dossier_garantie", 0)) / A["prix"], 1), saisi("achat", "frais_notaire")],
            ["Travaux initiaux", fmtE(A.get("travaux", 0)), saisi("achat", "travaux")]]
@@ -456,7 +488,7 @@ def construire(p, F, calculer, pub, marche, marque_nom=None):
             ["Durée du crédit", f"{Fi.get('duree_ans', 20)} ans", saisi("financement", "duree_ans")],
             ["Assurance emprunteur", fmtPct(Fi.get("assurance_taux", 0.003), 2), saisi("financement", "assurance_taux")],
             ["Frais bancaires / garantie", fmtE(Fi.get("frais_dossier_garantie", 0)), saisi("financement", "frais_dossier_garantie")],
-            ["Loyer mensuel HC", fmtE(L["loyer_mensuel_hc"]), "Saisie"], ["Vacance", fmtPct(vac_pct, 1), saisi("location", "vacance_mois")],
+            ["Loyer mensuel HC", fmtE(L["loyer_mensuel_hc"]), saisi("location", "loyer_mensuel_hc")], ["Vacance", fmtPct(vac_pct, 1), saisi("location", "vacance_mois")],
             ["Impayés", fmtPct(hl("impayes_pct"), 1), saisi("location", "impayes_pct")],
             ["Gestion locative", fmtPct(L.get("gestion_pct", 0), 1), saisi("location", "gestion_pct")],
             ["Frais de relocation", f"{fmt(hl('relocation_mois'))} mois tous les {fmt(hl('duree_occupation_ans'))} ans", saisi("location", "relocation_mois")],
@@ -477,12 +509,17 @@ def construire(p, F, calculer, pub, marche, marque_nom=None):
     if dpe:
         hyp.append(["DPE", esc(dpe), "Saisie" if b.get("dpe") else "ADEME (base DPE)"])
     pj = p.get("projection") or {}
+    app_or = lambda k: injectes.get(f"projection.appreciation.{k}") or ("Saisie" if k in (pj.get("appreciation") or {}) else "Défaut")
     hyp += [["Indexation des loyers (IRL)", fmtPct(H["revalorisation_loyer"], 1) + "/an", saisi("projection", "revalorisation_loyer")],
-            ["Appréciation court terme", fmtPct(H["appreciation"]["ct"], 1) + "/an", "Saisie" if "ct" in (pj.get("appreciation") or {}) else "Défaut"],
-            ["Appréciation moyen terme", fmtPct(H["appreciation"]["mt"], 1) + "/an", "Saisie" if "mt" in (pj.get("appreciation") or {}) else "Défaut"],
-            ["Appréciation long terme", fmtPct(H["appreciation"]["lt"], 1) + "/an", "Saisie" if "lt" in (pj.get("appreciation") or {}) else "Défaut"],
+            ["Appréciation court terme", fmtPct(H["appreciation"]["ct"], 1) + "/an", app_or("ct")],
+            ["Appréciation moyen terme", fmtPct(H["appreciation"]["mt"], 1) + "/an", app_or("mt")],
+            ["Appréciation long terme", fmtPct(H["appreciation"]["lt"], 1) + "/an", app_or("lt")],
             ["Frais de vente", fmtPct(H["frais_vente"], 1), saisi("projection", "frais_vente")], ["Horizon", f"{hz_n} ans", saisi("projection", "horizon")],
             ["Régime fiscal", regime, saisi("fiscalite", "regime")], ["Taux marginal", fmtPct(ind["taux_marginal"], 0), saisi("fiscalite", "tmi")]]
+    if etranger:
+        noms = {"Frais de notaire": "Frais d'acquisition", "Indexation des loyers (IRL)": "Indexation des loyers", "Prix d'achat FAI": "Prix d'achat"}
+        hyp = [[noms.get(x[0], x[0])] + x[1:] for x in hyp]
+        hyp[-1] = ["Taux d'impôt global", fmtPct(ind["taux_marginal"], 1), saisi("fiscalite", "taux_impot_global")]
     S.append({"cle": "hypotheses", "titre": "Hypothèses & sources", "lignes": hyp})
     S.append({"cle": "bien", "titre": "Le bien & l'opération", "lignes": [x for x in [
         ["Adresse", esc(adresse)], ["Prix d'achat (FAI)", fmtE(A["prix"])], ["Surface", f"{fmt(surface)} m²"], ["Prix / m²", fmtE(prix_m2)],
@@ -516,6 +553,11 @@ def construire(p, F, calculer, pub, marche, marque_nom=None):
         [f"Impôt IR ({PV['taux_ir'] * 100:.0f} %)", fmtE(ir)],
         ["Prélèvements sociaux (" + virg(f"{taux_ps * 100:.1f}") + " %)", fmtE(ps)],
         ["Surtaxe", fmtE(pv["surtaxe"])], ["Impôt total sur plus-value", fmtE(pv["impot"])]]})
+    if etranger:
+        S[-1]["lignes"] = [["Taux d'impôt global sur le revenu net", fmtPct(ind["taux_marginal"], 1) if X.get("taux_impot_global") else "non fourni : résultats avant impôt"],
+                           ["Plus-value brute à l'horizon", fmtE(pv["brute"])],
+                           ["Taux d'impôt sur la plus-value", fmtPct(X["taux_impot_plus_value"], 1) if X.get("taux_impot_plus_value") else "non fourni : aucun impôt compté"],
+                           ["Impôt sur la plus-value", fmtE(pv["impot"])], ["Impôt français et convention fiscale", "non traités"]]
     S.append({"cle": "scenarios", "titre": "Scénarios & analyse de risque", "scenarios": sc, "paragraphes": p6})
 
     # ── sensibilité prix × taux (investSensibilite("irr")) : chaque case relance le moteur
@@ -537,9 +579,10 @@ def construire(p, F, calculer, pub, marche, marque_nom=None):
                          "ecart": "prix retenu" if k == 0 else f"{'+' if k > 0 else '−'}{abs(k) * 100:.0f} %", "cases": cases})
     S.append({"cle": "sensibilite", "titre": "Sensibilité — prix × taux",
               "taux": [fmtPct(t0 + d, 2) + (" •" if d == 0 else "") for d in dts], "lignes": lignes_s})
-    S.append({"cle": "notation", "titre": "Notation /100", "cats": cl, "total": total})
-    S.append({"cle": "notationDetail", "titre": "Détail du score, ligne par ligne", "cats": cl})
-    S.append({"cle": "methodeNotation", "titre": "Annexe — méthode de notation", "cats": cl, "total": total, "n_lignes": len(rows)})
+    if noter:
+        S.append({"cle": "notation", "titre": "Notation /100", "cats": cl, "total": total})
+        S.append({"cle": "notationDetail", "titre": "Détail du score, ligne par ligne", "cats": cl})
+        S.append({"cle": "methodeNotation", "titre": "Annexe — méthode de notation", "cats": cl, "total": total, "n_lignes": len(rows)})
 
     # ── glossaire : les termes réellement employés, ordre alphabétique
     corps = repr(S)
@@ -552,8 +595,14 @@ def construire(p, F, calculer, pub, marche, marque_nom=None):
               "texte": " · ".join(["DVF"] * bool(dvf_med) + [lib for k, lib in (("loyers_annonce", "DHUP (carte des loyers)"), ("taxe_fonciere", "DGFiP"),
                                                                                   ("dpe", "ADEME (DPE)"), ("population", "INSEE"), ("zonage_tlv", "Zonage TLV"))
                                                               if (pub.get(k) or {}).get("etat") == "ok"]) or "Hypothèses saisies uniquement ; aucune donnée publique interrogée."})
+    # ── sections du dossier investisseur : juste après la synthèse, pièces et état locatif après « Le bien »
+    apres_bien = ("etatLocatif", "pieces")
+    for cles, ancre in ((apres_bien, "bien"), ([k for k in ajouts or {} if k not in apres_bien], "synthese")):
+        i = next(n for n, x in enumerate(S) if x["cle"] == ancre) + 1
+        S[i:i] = [{"cle": k, "titre": ajouts[k]["titre"], "blocs": ajouts[k]["blocs"]} for k in cles if k in (ajouts or {})]
     for x in sc:
         x.pop("_dscr", None)
         x.pop("_cf", None)
     return {"gabarit": "renta", "titre_document": f"Rapport d'investissement — {adresse}",
-            "cover": {"adresse": adresse, "ville": ville, "date": date_longue(dt.date.today())}, "sections": S}
+            "cover": {"adresse": adresse, "ville": ville, "date": date_longue(dt.date.today()),
+                      **({"sans_donnees": True} if etranger else {})}, "sections": S}

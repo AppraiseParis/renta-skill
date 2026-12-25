@@ -30,6 +30,9 @@ regimes:
     abattement: 0.50
     plafond_loyers: 77700
     source: "CGI art. 50-0, location meublée hors tourisme (loi Le Meur du 19/11/2024 pour le tourisme non classé : 30 % et 15 000 €)"
+  taux_global:
+    libelle: Taux global saisi (hors de France)
+    source: "Aucun barème étranger n'est calculé : taux fourni par l'utilisateur, 0 à défaut (résultat avant impôt)"
   lmnp_reel:
     libelle: LMNP au réel (location meublée)
     duree_amortissement_bati: 30
