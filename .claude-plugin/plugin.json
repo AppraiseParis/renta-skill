@@ -1,6 +1,6 @@
 {
   "name": "renta",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Rentabilité d'un investissement locatif, et contrôle d'un dossier d'investisseur : logement, immeuble, commerce, bureaux.",
   "author": {
     "name": "Anthony Aouate",
