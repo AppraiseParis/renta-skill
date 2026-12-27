@@ -1,0 +1,8 @@
+{#- Fiche de synthèse critique (scripts/proposition.py) : tient sur une page, le détail est dans les sections suivantes. -#}
+<h2>{{ s.titre }}</h2>
+<div class="headline-analyste">{{ s.bilan }}</div>
+<table class="data fiche-kpi"><thead><tr><th>Indicateur</th><th>Annoncé</th><th>Refait</th><th>Lecture</th></tr></thead><tbody>
+{%- for c in s.cles %}<tr><th>{{ c.lib }}</th><td>{{ c.annonce }}</td><td><strong>{{ c.recalcul }}</strong></td><td>{{ c.statut }}</td></tr>{% endfor %}</tbody></table>
+<div class="fiche-duo">{% for col in s.colonnes %}<div class="fiche-col {{ col.cls }}"><h3>{{ col.titre }}</h3>{% if col.points %}<ul>{% for p in col.points %}<li>{{ p.titre }}{% if p.page %} <span class="small">{{ p.page }}</span>{% endif %}</li>{% endfor %}</ul>{% else %}<p>Rien de vérifiable à ce stade.</p>{% endif %}</div>{% endfor %}</div>
+<div class="fiche-duo">{% if s.manques %}<div class="fiche-col"><h3>Ce qui manque</h3><ul>{% for p in s.manques %}<li>{{ p.titre }}</li>{% endfor %}</ul></div>{% endif %}
+{%- if s.questions %}<div class="fiche-col"><h3>Questions à poser</h3><ul>{% for q in s.questions %}<li>{{ q }}</li>{% endfor %}</ul></div>{% endif %}</div>

@@ -55,6 +55,17 @@ table.data { width: 100%; border-collapse: collapse; margin: 8pt 0; font-size: 1
 table.data th, table.data td { border: 1px solid #e2e8f0; padding: 5pt 9pt; text-align: left; vertical-align: top; }
 table.data th { background: #f1f5f9; font-weight: 600; }
 table.data thead th { background: #eef2ff; color: #3730a3; }
+/* Fiche de synthèse critique (scripts/proposition.py) */
+@media print { body.proposition { padding: 0; } }
+.proposition #s-pointsCritiques ~ .sec { page-break-before: auto; margin-top: 20pt; }
+.proposition h2, .proposition h3 { page-break-after: avoid; }
+.proposition .footer { margin-top: 14pt; }
+.fiche-duo { display: flex; gap: 10pt; margin: 8pt 0 0; page-break-inside: avoid; }
+.fiche-col { flex: 1; border: 1px solid #e2e8f0; border-top: 3px solid #94a3b8; padding: 6pt 10pt; font-size: 9.5pt; line-height: 1.4; }
+.fiche-col.ok { border-top-color: #059669; } .fiche-col.alerte { border-top-color: #d97706; flex: 1.35; }
+.fiche-col h3 { margin: 0 0 4pt; font-size: 11pt; } .fiche-col ul { margin: 0; padding-left: 13pt; } .fiche-col li { margin: 0 0 3pt; }
+table.data.fiche-kpi { font-size: 9.5pt; } table.data.fiche-kpi th, table.data.fiche-kpi td { padding: 3.5pt 8pt; } table.data.fiche-kpi td:nth-child(-n+3) { white-space: nowrap; }
+.point { margin: 0 0 9pt; page-break-inside: avoid; font-size: 10.5pt; }
 .headline { background: #f8fafc; border-left: 4px solid #4f46e5; padding: 10pt 12pt; margin: 8pt 0; display: flex; gap: 10px; align-items: flex-start; }
 .headline .ha-icon { font-size: 16pt; }
 .small { font-size: 9.5pt; color: #64748b; }

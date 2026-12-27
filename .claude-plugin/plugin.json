@@ -1,7 +1,7 @@
 {
   "name": "renta",
-  "version": "1.4.1",
-  "description": "Rentabilité d'un investissement locatif, et contrôle d'un dossier d'investisseur : logement, immeuble, commerce, bureaux.",
+  "version": "1.5.0",
+  "description": "Rentabilité d'un investissement locatif, et analyse critique d'une proposition d'investissement reçue en PDF : logement, immeuble, commerce, bureaux.",
   "author": {
     "name": "Anthony Aouate",
     "url": "https://www.appraiseparis.com"
