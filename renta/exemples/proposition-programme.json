@@ -1,0 +1,44 @@
+{
+ "nom": "Les Jardins de la Baie (exemple fictif)",
+ "etude": {
+  "date": "2026-12-01"
+ },
+ "bien": {
+  "ville": "Ville-Exemple",
+  "pays": "Pays-Exemple",
+  "devise": "USD"
+ },
+ "programme": [
+  {
+   "nom": "Maison, 3 chambres",
+   "nombre": 8,
+   "surface": 150,
+   "prix": 420000,
+   "a_partir_de": true,
+   "page": 4
+  },
+  {
+   "nom": "Maison sur la plage, 5 chambres",
+   "nombre": 2,
+   "surface": 260,
+   "prix": 1560000,
+   "page": 6
+  }
+ ],
+ "constats": [
+  {
+   "cote": "fragile",
+   "poids": 2,
+   "titre": "Un service locatif cité sans chiffre",
+   "texte": "Ni tarif, ni occupation, ni honoraires.",
+   "page": 8
+  }
+ ],
+ "manques": [
+  {
+   "titre": "Les garanties de l'acheteur",
+   "texte": "Séquestre, garantie d'achèvement, remboursement si le chantier s'arrête.",
+   "poids": 3
+  }
+ ]
+}

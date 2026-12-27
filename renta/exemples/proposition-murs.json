@@ -1,0 +1,73 @@
+{
+ "nom": "Murs d'une pharmacie (exemple fictif)",
+ "etude": {
+  "date": "2026-12-01",
+  "horizon_ans": 10
+ },
+ "bien": {
+  "ville": "Ville-Exemple",
+  "surface": 200
+ },
+ "revenu": {
+  "loyer_annuel": {
+   "valeur": 60000,
+   "page": 1,
+   "citation": "Loyer annuel : 60 000 € hors charges"
+  },
+  "revenu_net": 58000,
+  "prix": {
+   "valeur": 860000,
+   "page": 1,
+   "citation": "Valeur proposée : 860 000 €"
+  },
+  "offre": 780000,
+  "frais_pct": 0.075,
+  "frais_fixes": 0,
+  "table_taux": [
+   {
+    "taux": 0.06,
+    "valeur": 899000,
+    "page": 2
+   },
+   {
+    "taux": 0.065,
+    "valeur": 830000,
+    "page": 2
+   },
+   {
+    "taux": 0.07,
+    "valeur": 785000,
+    "page": 2
+   }
+  ]
+ },
+ "bail": {
+  "debut": "2025-06-01",
+  "fin": "2034-05-31",
+  "premiere_sortie": {
+   "valeur": "2028-05-31",
+   "page": 1,
+   "citation": "sortie possible au 31 mai 2028"
+  }
+ },
+ "annonces": {
+  "rendement_brut": 0.0769,
+  "rendement_net": 0.0692
+ },
+ "constats": [
+  {
+   "cote": "solide",
+   "poids": 2,
+   "titre": "Le locataire paie la taxe foncière",
+   "texte": "Le bail la met à sa charge.",
+   "page": 1
+  }
+ ],
+ "manques": [
+  {
+   "titre": "Les comptes de la pharmacie",
+   "texte": "Ils disent si le loyer est supportable.",
+   "poids": 2
+  }
+ ]
+}

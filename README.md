@@ -16,6 +16,8 @@ Les particuliers qui préparent un achat locatif et veulent des chiffres vérifi
 
 **Le dossier d'investisseur.** Donnez la plaquette ou la fiche du vendeur (PDF ou captures). Le skill relève les chiffres avec leur page et les refait. Le rapport montre les écarts, vérifie le dossier avec ses propres chiffres et liste les charges qu'il ne compte pas. Il chiffre ensuite les scénarios à regarder (départ d'un locataire, loyer ramené à la référence, prix stable, crédit plus cher, travaux plus chers) et finit par les pièces à demander. L'adresse doit figurer au dossier ; sinon l'assistant vous la demande.
 
+**La proposition en PDF.** Donnez le PDF tel quel : montage avec partage des gains, murs loués ou programme neuf. L'assistant le lit et relève chaque chiffre avec sa page ; le script cherche la citation dans le PDF, puis refait les calculs (prêt, versements annuels, vente, partage avec le promoteur, valeur selon le rendement, prix au m²). Le rapport s'ouvre sur une fiche critique d'une page : ce qui tient, ce qui est fragile, ce qui manque, les questions à poser. Suivent le détail des indicateurs (annoncé, refait, formule, page), les scénarios et l'origine de chaque donnée. « Juste » signifie que le calcul se retrouve, pas que les données d'origine sont exactes.
+
 **Immeuble, commerce, bureaux.** L'état locatif se saisit lot par lot et les lots vacants ne comptent pas dans le loyer. Si vous fournissez un taux de capitalisation, la valeur par le revenu est calculée avec le moteur d'Expertisia. Sans taux, l'étude indique celui que donne le prix demandé.
 
 **Hors de France.** Le skill refait les calculs avec les chiffres du dossier, dans sa devise. Il n'a ni ventes comparables, ni loyers de référence, ni fiscalité locale : une réserve en tête du rapport le dit.
@@ -152,9 +154,11 @@ Les règles fiscales sont dans `bareme/fiscalite.yaml`, avec leur date et leur s
 | `scripts/renta.py` | le calcul |
 | `modeles/` | trame de l'étude |
 | `scripts/dossier.py` | la comparaison avec un dossier d'investisseur et les scénarios |
+| `scripts/proposition.py` | l'analyse critique d'une proposition reçue en PDF |
 | `scripts/moteur_app/` | le moteur des immeubles, commerces et bureaux, copié d'Expertisia |
 | `references/fiche-dossier.yaml` | les champs à relever dans un dossier |
-| `exemples/` | un projet simple et trois dossiers d'investisseur fictifs |
+| `references/fiche-proposition.md` | ce que l'assistant relève dans une proposition |
+| `exemples/` | un projet simple, trois dossiers d'investisseur et trois propositions, tous fictifs |
 
 ## Personnaliser le rapport
 

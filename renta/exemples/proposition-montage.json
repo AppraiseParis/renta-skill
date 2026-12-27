@@ -1,0 +1,166 @@
+{
+ "nom": "Résidence des Tilleuls (exemple fictif)",
+ "etude": {
+  "date": "2026-12-01"
+ },
+ "bien": {
+  "ville": "Ville-Exemple",
+  "lots": 12,
+  "surface": 600
+ },
+ "acquisition": {
+  "date": "2027-01-01",
+  "prix": {
+   "valeur": 1200000,
+   "page": 2,
+   "citation": "Prix d'acquisition : 1 200 000 €"
+  },
+  "emplois": [
+   {
+    "libelle": "Prix d'acquisition",
+    "montant": 1200000,
+    "page": 2
+   },
+   {
+    "libelle": "Réserve de travaux",
+    "montant": 40000,
+    "page": 2
+   },
+   {
+    "libelle": "Commission du promoteur (3 %)",
+    "montant": 36000,
+    "promoteur": true,
+    "page": 2
+   },
+   {
+    "libelle": "Frais d'acte",
+    "montant": 24000,
+    "page": 2
+   },
+   {
+    "libelle": "Prêt repris",
+    "montant": -800000,
+    "page": 2
+   }
+  ]
+ },
+ "pret": {
+  "capital_initial": 850000,
+  "taux": {
+   "valeur": 0.04,
+   "page": 3,
+   "citation": "taux fixe de 4 %"
+  },
+  "taux_fixe": true,
+  "amortissement_mois": 300,
+  "debut": "2024-07-01",
+  "echeance": {
+   "valeur": "2031-03-31",
+   "page": 3,
+   "citation": "échéance au 31 mars 2031"
+  },
+  "service_annuel": 53839
+ },
+ "exploitation": [
+  {
+   "annee": 2027,
+   "revenu_net": {
+    "valeur": 66000,
+    "page": 4,
+    "citation": "Revenu net 2027 : 66 000 €"
+   }
+  },
+  {
+   "annee": 2028,
+   "revenu_net": 84000
+  },
+  {
+   "annee": 2029,
+   "revenu_net": 86100
+  },
+  {
+   "annee": 2030,
+   "revenu_net": 88250
+  },
+  {
+   "annee": 2031,
+   "revenu_net": 90450
+  }
+ ],
+ "loyers": {
+  "base_mensuel": 7800,
+  "total_mensuel": 8200,
+  "base_marche_mensuel": {
+   "valeur": 8400,
+   "page": 4,
+   "citation": "loyer de marché estimé : 8 400 € par mois"
+  },
+  "base_projete_mensuel": 8900,
+  "total_projete_mensuel": 9400
+ },
+ "vente": {
+  "date": "2031-12-31",
+  "taux": {
+   "valeur": 0.056,
+   "page": 5,
+   "citation": "revente à 5,6 % de rendement"
+  },
+  "taux_autres": [
+   0.0625
+  ],
+  "frais_pct": 0.02,
+  "capital_restant": 690000
+ },
+ "partage": {
+  "capital": 500000,
+  "priorite": {
+   "valeur": 0.05,
+   "page": 5,
+   "citation": "5 % servis en priorité"
+  },
+  "part_investisseurs": 0.7,
+  "mise_promoteur": 0
+ },
+ "annonces": {
+  "prix_lot": 100000,
+  "prix_m2": 2000,
+  "levee": 500000,
+  "taux_entree": 0.055,
+  "prix_vente": 1615179,
+  "rendement_total": 0.829,
+  "rendement_moyen": {
+   "valeur": 0.166,
+   "page": 5,
+   "citation": "16,6 % par an"
+  }
+ },
+ "valeurs": [
+  {
+   "libelle": "Revenu 2028 à 5,6 %",
+   "valeur": 1500000,
+   "revenu_net": 84000,
+   "taux": 0.056,
+   "page": 2
+  }
+ ],
+ "constats": [
+  {
+   "cote": "solide",
+   "poids": 2,
+   "titre": "Les travaux récents sont détaillés",
+   "texte": "Toiture et chaudière refaites, avec les années.",
+   "page": 2
+  }
+ ],
+ "manques": [
+  {
+   "titre": "Le détail des charges",
+   "texte": "Taxe foncière, assurance, gestion et vacance ne sont pas données.",
+   "poids": 3
+  }
+ ],
+ "questions": [
+  "Quelles charges avez-vous retenues, poste par poste ?",
+  "Comment sera remboursé le prêt en mars 2031 ?"
+ ]
+}
