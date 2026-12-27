@@ -163,6 +163,17 @@ class TestRegles(unittest.TestCase):
         self.assertLess(b[2]["cash_flow"], a[2]["cash_flow"] - 15000)
         self.assertLess(b[3]["cash_flow"], a[3]["cash_flow"])
 
+    def test_prix_au_m2_et_ecart_sur_la_meme_base(self):
+        """495 000 € pour 320 m² : 1 547 €/m², soit +23,8 % sur 1 250 €/m². Le coût total au m² a son propre libellé."""
+        import app_renta
+        p = exemple("immeuble")
+        prep = D.preparer(p, F)
+        app = app_renta.construire(p, F, renta.calculer, {}, {"mediane": 1250, "n": 10}, prep=prep)
+        txt = json.dumps(app, ensure_ascii=False).replace("\u202f", " ").replace("\u00a0", " ")
+        self.assertIn("1 547 € (+23,8 % par rapport à la médiane DVF", txt)
+        self.assertIn('["Coût total / m²", "1 842 €"]', txt)
+        self.assertNotIn("Prix / m²", txt)
+
     def test_logement_ordinaire_sans_section_ajoutee(self):
         with open(os.path.join(SKILL, "exemples", "projet-exemple.json"), encoding="utf-8") as f:
             _, res, rap = lancer(json.load(f))

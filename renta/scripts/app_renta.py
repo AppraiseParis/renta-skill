@@ -327,7 +327,7 @@ def construire(p, F, calculer, pub, marche, marque_nom=None, prep=None, ajouts=N
               "verdict": [["Cash-flow mensuel net", f"<strong>{fmtE(cf)}</strong>"],
                           ["Rendement net-net", f"<strong>{Fp(ind['rendement_net_net'], 2)}</strong>"],
                           [f"TRI à {hz_n} ans", f"<strong>{Fp(irr)}</strong>"],
-                          ["Prix au m²", fmtE(prix_m2) + (f" — {Fp(prix_vs_dvf)} vs {dvf_lib}" if prix_vs_dvf is not None else "")],
+                          ["Prix au m²", fmtE(prix_m2_hors) + (f" ({'+' if prix_vs_dvf >= 0 else ''}{Fp(prix_vs_dvf)} par rapport à la {dvf_lib})" if prix_vs_dvf is not None else "")],
                           ["DSCR", virg(fmtX(dscr))]],
               "alertes": alertes, "forces": forces,
               "phrase_scen": None if not noter and opti >= 0 else f"Même au scénario optimiste, le cash-flow annuel reste {'négatif' if opti < 0 else 'positif'}.",
@@ -465,7 +465,7 @@ def construire(p, F, calculer, pub, marche, marque_nom=None, prep=None, ajouts=N
     # ── tableaux chiffrés
     S.append({"cle": "chiffresCles", "titre": "Chiffres clés", "lignes": ([["Score global", f"{total} / 100"]] if noter else []) + [
         [f"TRI {hz_n} ans", fmtPct(irr, 1)], ["Cash-flow / mois", fmtE(cf)], ["DSCR", fmtX(dscr)],
-        ["Cap rate", fmtPct(v["cap"])], ["Cash-on-cash", fmtPct(v["coc"])], ["Prix / m²", fmtE(prix_m2)],
+        ["Cap rate", fmtPct(v["cap"])], ["Cash-on-cash", fmtPct(v["coc"])], ["Coût total / m²", fmtE(prix_m2)],
         ["Cash multiple", "×" + fmtX(v["cash_multiple"]) if v["cash_multiple"] is not None else "—"]]
         + ([["Point mort de revente", f"{fmtE(v['point_mort'])} <span class=\"small\">(marge {S[0]['marge_point_mort']})</span>"]] if v["point_mort"] > 0 else [])})
     lus, injectes = prep.get("lus") or {}, prep.get("injectes") or {}
@@ -522,7 +522,7 @@ def construire(p, F, calculer, pub, marche, marque_nom=None, prep=None, ajouts=N
         hyp[-1] = ["Taux d'impôt global", fmtPct(ind["taux_marginal"], 1), saisi("fiscalite", "taux_impot_global")]
     S.append({"cle": "hypotheses", "titre": "Hypothèses & sources", "lignes": hyp})
     S.append({"cle": "bien", "titre": "Le bien & l'opération", "lignes": [x for x in [
-        ["Adresse", esc(adresse)], ["Prix d'achat (FAI)", fmtE(A["prix"])], ["Surface", f"{fmt(surface)} m²"], ["Prix / m²", fmtE(prix_m2)],
+        ["Adresse", esc(adresse)], ["Prix d'achat (FAI)", fmtE(A["prix"])], ["Surface", f"{fmt(surface)} m²"], ["Coût total / m²", fmtE(prix_m2)],
         ["Loyer mensuel HC", fmtE(L["loyer_mensuel_hc"]) + (f" ({'+' if loyer_vs >= 0 else ''}{fmtPct(loyer_vs, 0)} vs marché DHUP)" if loyer_vs is not None else "")],
         ["DPE", esc(dpe or "—")], ["Horizon", f"{hz_n} ans"], ["Régime fiscal", esc(regime)]]]})
     S.append({"cle": "financement", "titre": "Plan de financement", "lignes": [
