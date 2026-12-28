@@ -55,8 +55,8 @@ comparables ou l'observatoire des loyers de la ville.
 pip install -r requirements.txt
 python scripts/renta.py projet.json --sortie sortie/ --dvf --donnees
 ```
-`--dvf` compare le prix au m² aux ventes du quartier. Les ventes ne sont pas téléchargées : le
-script interroge l'API de data.gouv.fr autour de l'adresse. Sans accès réseau (ChatGPT), omettez
+`--dvf` compare le prix au m² aux 12 ventes les plus proches et semblables, au plus. Le script les lit en
+ligne autour de l'adresse. Sous 5 ventes, il compare à la médiane de la commune : dites-le. Sans accès réseau (ChatGPT), omettez
 `--dvf` : si le MCP public de data.gouv.fr est connecté, récupérez les ventes comme indiqué
 dans `references/dvf.md`, puis ajoutez `"dvf_fichiers": [...]` au projet et `lat`, `lon` dans `bien`.
 
@@ -71,7 +71,7 @@ connaît le loyer de référence majoré de l'arrêté pour son adresse, mettez-
 l'utilisateur, ne lui en proposez pas d'autre.
 
 ### 4. Vérifier les comparables
-Avec `--dvf`, le script retient les 8 à 12 ventes les plus semblables du quartier, avec un score et
+Avec `--dvf`, le script retient 5 à 12 ventes proches et semblables, avec un score et
 la raison du choix. Pour garder la liste, ajoutez `"comparables_fichier": "comparables.json"` au
 projet. Proposez d'écarter une vente seulement pour un motif factuel (doublon, lot atypique), jamais
 pour embellir le prix au m². L'utilisateur décide : `"comparables_choix": {"exclure": {…}}`, puis relancez.

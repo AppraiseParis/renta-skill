@@ -1,21 +1,26 @@
-# Ventes DVF : interroger, ne pas télécharger
+# Ventes DVF : où les lire, lesquelles retenir
 
-Les ventes viennent du jeu « Demandes de valeurs foncières géolocalisées » (DGFiP, publié sur
-data.gouv.fr), une ressource par année. Le skill ne télécharge aucun fichier : il interroge
-l'API tabulaire de data.gouv.fr et ne reçoit que les lignes qui l'intéressent.
+**Quelles ventes servent de repère.** La règle est celle de l'application renta.immo :
 
-## Voie 1 : le script interroge l'API (cas normal)
+- Paris : le cercle part du bien et s'arrête à la 30e vente semblable (même type, surface à ± 15 %, moins
+  de deux ans), 1 km au plus. Ailleurs : l'API DVF du Cerema, à 1, 2 puis 5 km, puis la commune.
+- Le script retient les 12 meilleures au plus, selon la distance, la surface et la date.
+- Sous 5 ventes valables, il compare à la médiane de la commune sur cinq ans, et le rapport l'écrit.
 
-Le script calcule un carré autour du bien (500 m au départ) et demande, pour chaque année,
-les ventes dont les coordonnées tombent dedans. S'il trouve moins de 8 ventes comparables, il
-élargit le carré par paliers jusqu'à 2 km. Les communes voisines sont prises d'office. Il n'y
-a ni clé, ni compte, ni quota à gérer. Compter quelques secondes ; dans le centre de Paris, de
-l'ordre de dix secondes pour quatre ans de ventes.
+Les ventes de Paris viennent du jeu « Demandes de valeurs foncières géolocalisées » (DGFiP, publié sur
+data.gouv.fr). Le script lit les fichiers officiels des arrondissements voisins, année par année, sans
+rien garder sur le disque. S'ils ne répondent pas, il interroge l'API tabulaire de data.gouv.fr.
+
+## Voie 1 : le script lit les ventes en ligne (cas normal)
+
+À Paris, le script demande les ventes du kilomètre autour du bien, sur les trois dernières années.
+Les arrondissements et communes voisins sont pris d'office. Il n'y a ni clé, ni compte, ni quota à
+gérer. Compter quinze à trente secondes.
 
 La liste des ressources par année est relue dans le catalogue de data.gouv.fr à chaque
 usage : un nouveau millésime est pris en compte sans modifier le skill.
 
-En ligne de commande :
+Pour lister des ventes à la main (cette commande a ses propres filtres, le rapport ne s'en sert pas) :
 
 ```bash
 python -m immo_commun.dvf --lat 48.863 --lon 2.3685 --type appartement --surface 62 --annees 2022-2025
@@ -36,15 +41,16 @@ MCP public de data.gouv.fr (`https://mcp.data.gouv.fr/mcp`), s'il est connecté.
    fichier, et suivez les pages tant que la réponse annonce « More data available ».
 4. Donnez ces fichiers au script avec `"dvf_fichiers": ["dvf-2025-p1.txt", …]` dans le JSON du
    dossier. Le script relit le format texte du MCP comme le JSON de l'API, puis applique les
-   mêmes règles (recomposition des ventes, distance, prix aberrants listés à part).
+   mêmes règles. Hors ligne, la médiane de la commune n'est pas lue : sous 5 ventes, le rapport n'affiche
+   aucun repère de prix. Indiquez aussi `code_commune` dans `bien`.
 
-Une grande commune compte des milliers de lignes par an. Limitez-vous alors aux deux ou trois
-années les plus récentes, et dites à l'utilisateur sur quelle période portent les ventes.
+Une grande commune compte des milliers de lignes par an. Les trois années les plus
+récentes suffisent, et dites à l'utilisateur sur quelle période portent les ventes.
 
 ## Voie 3 : fichier fourni par l'utilisateur
 
 Un CSV au format geo-dvf déjà en sa possession se donne de la même façon, dans
-`"dvf_fichiers"`. Le skill ne le télécharge pas lui-même.
+`"dvf_fichiers"`. 
 
 ## Ce que DVF ne couvre pas
 

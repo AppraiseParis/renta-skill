@@ -1,10 +1,11 @@
 {
- "_note": "Moteur des immeubles, commerces et bureaux : copie telle quelle des fichiers du skill Expertisia (scripts/moteur_app). Ne pas modifier ici ; recopier après une évolution là-bas, avec outils/synchro_moteur.py.",
- "expertisia_skill": "1.4.2",
- "application": "2.28.7",
+ "_note": "Moteur des immeubles, commerces et bureaux, et lecture des ventes DVF (selection.py) : copie telle quelle des fichiers du skill Expertisia (scripts/moteur_app). Ne pas modifier ici ; recopier après une évolution là-bas, avec outils/synchro_moteur.py.",
+ "expertisia_skill": "1.5.0",
+ "application": "2.32.0",
  "empreintes": {
   "autres_biens.py": "5243f6042ce919f7",
-  "js.py": "b8d29cbb7b4e8c00"
+  "js.py": "b8d29cbb7b4e8c00",
+  "selection.py": "4f6549f28f70ea5e"
  },
  "formulaire": {
   "expBuActu": "",
