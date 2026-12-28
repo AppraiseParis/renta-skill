@@ -10,6 +10,24 @@ Renta calcule la rentabilité d'un investissement locatif, de l'annonce à la re
 
 Les particuliers qui préparent un achat locatif et veulent des chiffres vérifiables avant de voir leur banque ou leur comptable.
 
+## Le rapport en images
+
+Pages tirées de deux dossiers fictifs, livrés dans `renta/exemples/` (`proposition-montage.json` et `projet-exemple.json`). Cliquez pour agrandir.
+
+<table>
+<tr>
+<td width="33%" valign="top"><a href="docs/captures/fiche-critique.png"><img src="docs/captures/fiche-critique.png" alt="Fiche de synthèse critique : chiffres annoncés et refaits, ce qui tient, ce qui est fragile, ce qui manque, questions à poser"></a></td>
+<td width="33%" valign="top"><a href="docs/captures/scenarios.png"><img src="docs/captures/scenarios.png" alt="Tableau des scénarios : prix de vente, gain et TRI selon six hypothèses"></a></td>
+<td width="33%" valign="top"><a href="docs/captures/synthese.png"><img src="docs/captures/synthese.png" alt="Synthèse d'une étude locative : score de 40 sur 100, trois scénarios"></a></td>
+</tr>
+<tr>
+<td valign="top"><b>La fiche critique</b> d'une proposition reçue en PDF : chiffres annoncés et refaits, points fragiles avec leur page, questions à poser.</td>
+<td valign="top"><b>Les scénarios</b> du même dossier : le TRI de 13,7 % tombe à 1,23 % quand les deux aléas testés se cumulent.</td>
+<td valign="top"><b>La synthèse</b> d'une étude locative. Ce studio d'exemple obtient 40/100, et l'étude dit pourquoi.</td>
+</tr>
+</table>
+
+
 ## Ce que fait le skill
 
 **Les biens.** Appartements et maisons en location nue ou meublée, immeubles de rapport, murs de commerce et bureaux. Studio, duplex, triplex, loft et souplex comptent comme appartements, pavillon et villa comme maisons ; tout autre type est refusé (« type non couvert par cette version »).
