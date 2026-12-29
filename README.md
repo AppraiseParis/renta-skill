@@ -68,7 +68,17 @@ Pages tirées de deux dossiers fictifs, livrés dans `renta/exemples/` (`proposi
 
 ### 1. Installer le skill
 
-**En une ligne de commande** (macOS, Linux), dans `~/.claude/skills/` :
+**Comme plugin**, pour rester à jour sans réinstaller. À faire une seule fois :
+
+- **Claude (web, bureau, Cowork)** : ouvrez [la page des plugins](https://claude.ai/customize/plugins), Add, Add marketplace, saisissez `AppraiseParis/immo-skills`, puis ajoutez renta. Activez « Sync automatically » si l'option vous est proposée ; sinon, « Check for updates » récupère la dernière version.
+- **Claude Code** : les deux commandes ci-dessous, puis `/plugin`, onglet Marketplaces, immo-skills, et activez la mise à jour automatique (elle est coupée par défaut).
+
+```
+/plugin marketplace add AppraiseParis/immo-skills
+/plugin install renta@immo-skills
+```
+
+**En une ligne de commande** (macOS, Linux). Si Claude Code est présent, elle installe le plugin et active sa mise à jour automatique ; sinon, elle copie le skill dans `~/.claude/skills/` :
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/AppraiseParis/immo-skills/main/installer.sh | bash -s -- renta
@@ -80,16 +90,9 @@ Sans `-s -- renta`, la commande installe les trois skills (renta, avm, expertisi
 $env:IMMO_SKILLS="renta"; irm https://raw.githubusercontent.com/AppraiseParis/immo-skills/main/installer.ps1 | iex
 ```
 
-Aucun compte GitHub n'est nécessaire. Relancer la même commande met le skill à jour sans toucher à vos fichiers propres (barème, modèle, marque, sources).
+Aucun compte GitHub n'est nécessaire. Un skill copié se met à jour en relançant la commande. Gardez une seule méthode par ordinateur, pour ne pas avoir le skill en double.
 
-**Claude Code, par la marketplace de plugins.** Dans une session :
-
-```
-/plugin marketplace add AppraiseParis/immo-skills
-/plugin install renta@immo-skills
-```
-
-**Claude (application web ou de bureau) et ChatGPT.** Téléchargez `renta.zip` dans la dernière [release](https://github.com/AppraiseParis/renta-skill/releases), ou produisez-le avec `bash outils/empaqueter.sh`, puis ajoutez-le dans Réglages, Capacités, Skills. ChatGPT lit le même format et importe le même `.zip`. Pour les ventes DVF, ChatGPT a besoin du connecteur public de data.gouv.fr (`https://mcp.data.gouv.fr/mcp`, voir `renta/references/dvf.md`).
+**Par le zip, pour ChatGPT** (ou Claude sans plugin) : le zip ne se met pas à jour seul, il faut réimporter chaque version. Téléchargez `renta.zip` dans la dernière [release](https://github.com/AppraiseParis/renta-skill/releases), ou produisez-le avec `bash outils/empaqueter.sh`, puis ajoutez-le dans Réglages, Capacités, Skills. ChatGPT lit le même format et importe le même `.zip`. Pour les ventes DVF, ChatGPT a besoin du connecteur public de data.gouv.fr (`https://mcp.data.gouv.fr/mcp`, voir `renta/references/dvf.md`).
 
 ### 2. Faire une première demande
 
@@ -119,7 +122,7 @@ Demandez l'envoi. L'assistant prépare un brouillon (destinataire que vous tapez
 
 ### 8. Modifier le profil, le barème fiscal ou le modèle
 
-Pour le profil, dites ce qui change (« change mon adresse »). Les règles fiscales sont dans `renta/bareme/fiscalite.yaml` : à mettre à jour à chaque loi de finances, ou à remplacer pour un projet avec l'option `--fiscalite`. Pour les rubriques de l'étude, copiez `renta/modeles/modele-defaut.yaml` sous le nom `mon-modele.yaml` et modifiez-le (par exemple `masquer: true` sous une rubrique).
+Pour le profil, dites ce qui change (« change mon adresse »). Les règles fiscales sont dans `renta/bareme/fiscalite.yaml` : à mettre à jour à chaque loi de finances, ou à remplacer pour un projet avec l'option `--fiscalite`. Pour les rubriques de l'étude, copiez `renta/modeles/modele-defaut.yaml` sous le nom `~/.config/immo-skills/mon-modele-renta.yaml` et modifiez-le (par exemple `masquer: true` sous une rubrique).
 
 ## La famille de skills
 
@@ -199,7 +202,7 @@ Sans ces lignes, le thème par défaut s'applique tel quel.
 
 ### Les rubriques et leur ordre
 
-Le fichier de modèle (`modeles/modele-defaut.yaml`) règle ce que contient le dossier : quelles rubriques, dans quel ordre, avec quels intitulés, et les textes qui reviennent à chaque fois (réserves, mentions). Copiez-le sous le nom `modeles/mon-modele.yaml` pour le modifier. Par exemple, retirez une rubrique en ajoutant `masquer: true` sous son nom.
+Le fichier de modèle (`modeles/modele-defaut.yaml`) règle ce que contient le dossier : quelles rubriques, dans quel ordre, avec quels intitulés, et les textes qui reviennent à chaque fois (réserves, mentions). Copiez-le sous le nom `~/.config/immo-skills/mon-modele-renta.yaml` pour le modifier : hors du dossier du skill, il survit aux mises à jour. Par exemple, retirez une rubrique en ajoutant `masquer: true` sous son nom.
 
 ### Reprendre le style d'un de vos rapports
 
@@ -276,8 +279,8 @@ prix des terrains à bâtir, observatoires de l'immobilier d'entreprise, projets
 départements), les skills et types de biens concernés, une priorité, une fraîcheur maximale et une
 consigne de lecture. L'assistant les lit dans l'ordre et signale ce qu'il a trouvé ailleurs ; la
 commande en ligne les transmet au modèle de la même façon (`--insee` pour retenir les sources
-locales). Le fichier se modifie à la main ou en le demandant à l'assistant ; un `mes-sources.yaml`
-posé à côté est fusionné par-dessus (même nom : remplacée ; `retirer: true` : écartée).
+locales). Pour ajouter ou retirer une source, demandez-le à l'assistant ou écrivez
+`~/.config/immo-skills/mes-sources.yaml` : il est fusionné par-dessus et survit aux mises à jour (même nom : remplacée ; `retirer: true` : écartée).
 `python -m immo_commun.marche verifier` contrôle le tout.
 
 Sans clé d'API, la commande ne fait rien et affiche la consigne. Une note dont un chiffre n'a pas

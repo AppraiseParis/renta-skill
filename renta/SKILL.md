@@ -82,7 +82,9 @@ Commencez par `marche/sources.yaml` : il liste les sources à lire d'abord, par 
 skill, type de bien et priorité, avec une consigne pour chacune. Gardez celles qui couvrent le
 département du bien et son type, lisez-les de la priorité 1 à 3, puis complétez par une recherche
 libre si besoin, en le disant dans la note. Si l'utilisateur vous demande d'ajouter, de retirer ou
-de reclasser une source, modifiez `sources.yaml` (ou `mes-sources.yaml`, fusionné par-dessus) puis
+de reclasser une source, écrivez-le dans
+`~/.config/immo-skills/mes-sources.yaml` (fusionné par-dessus), jamais dans le dossier du skill
+qu'une mise à jour remplace, puis
 lancez `python -m immo_commun.marche verifier` depuis `scripts/`.
 Chaque chiffre porte un renvoi `[n]` à une source nommée et datée, avec son URL. Pas de chiffre
 sans source, aucune estimation de la valeur ou du loyer du bien. Écrivez le résultat dans
@@ -108,6 +110,11 @@ cd scripts
 python -m immo_commun.rapport ../sortie/rapport.json --modele ../modeles/modele-defaut.yaml \
     --pdf ../sortie/etude.pdf --xlsx ../sortie/etude.xlsx
 ```
+Si `~/.config/immo-skills/mon-modele-renta.yaml` existe (ou l'ancien `modeles/mon-modele.yaml`),
+passez-le à `--modele` à la place de `modeles/modele-defaut.yaml`.
+
+Copiez ensuite le PDF et l'Excel dans le dossier de travail de l'utilisateur et donnez-lui ce
+chemin : le dossier du skill est remplacé à chaque mise à jour, `sortie/` compris.
 L'Excel contient le tableau année par année complet. Le script dit quel moteur a produit le PDF ;
 Le PDF reprend le rapport d'investissement que l'application renta.immo exporte : synthèse, hypothèses face au marché, analyse rédigée, chiffres clés, trésorerie, scénarios, sensibilité prix × taux, notation sur 100 et son détail ligne par ligne. Les indicateurs (DSCR, cap rate, cash-on-cash, seuil d'occupation, point mort de revente) se déduisent du calcul de `renta.py` avec les définitions de l'application ; scénarios et sensibilité relancent ce calcul. Les charges de l'année 1 suivent celles de l'application, ligne à ligne : vacance, impayés, assurance loyers impayés, entretien, CapEx, CFE, expert-comptable au réel, frais de relocation, imprévus sur travaux. Leurs réglages par défaut sont ceux de l'application (`bareme/fiscalite.yaml`, `hypotheses_defaut`) ; chacun se remplace dans `location` ou `projection`. Quand une donnée de la notation manque, la ligne prend la valeur par défaut de l'application et l'indique « (défaut) ». `--generique` garde la mise en page du modèle.
 « reportlab » signifie une mise en page simplifiée (moteur HTML absent, voir le README).
