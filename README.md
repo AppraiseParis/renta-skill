@@ -48,7 +48,7 @@ Pages tirées de deux dossiers fictifs, livrés dans `renta/exemples/` (`proposi
 
 **Les indicateurs.** Rendement brut et net, cash-flow mensuel, DSCR, taux de capitalisation, cash-on-cash, seuil d'occupation, point mort de revente, scénarios, sensibilité prix × taux, et une notation sur 100 détaillée ligne par ligne. Une donnée de la notation qui manque prend la valeur par défaut de l'application, marquée « (défaut) ».
 
-**Le choix des comparables.** Avec `--dvf`, le skill compare le prix au m² aux ventes du quartier : il écarte les ventes qui ne se comparent pas (plus de 24 mois, surface hors de ± 15 %, plus d'une pièce d'écart, prix aberrant), note les autres de 0 à 100 (distance, date, surface, pièces) et garde les 8 à 12 meilleures. L'utilisateur peut écarter ou imposer une vente. La comparaison n'entre pas dans le calcul de rentabilité.
+**Le choix des comparables.** Avec `--dvf`, le skill compare le prix au m² à celui des 12 ventes les plus proches et les plus semblables, au plus. À Paris, il part du bien et s'arrête à la 30e vente semblable, à 1 km au plus. S'il trouve moins de 5 ventes, il compare à la médiane de la commune et l'écrit. L'utilisateur peut écarter ou imposer une vente. La comparaison n'entre pas dans le calcul de rentabilité.
 
 **Les données publiques.** Avec `--donnees` : taxe foncière (estimée si vous ne la donnez pas, et marquée comme telle), zone tendue, encadrement des loyers (alerte si le loyer saisi dépasse le loyer de référence majoré), loyer d'annonce de la commune, DPE publié à l'adresse, vacance, population et son âge (dynamique démographique), ventes de la commune, IRL. Chaque donnée porte sa source et sa date.
 
@@ -139,7 +139,7 @@ Les trois s'installent d'un coup depuis [AppraiseParis/immo-skills](https://gith
 | Question posée | l'investissement locatif est-il rentable ? | à quel prix mettre le bien en vente ? | quelle est la valeur vénale, défendable ? |
 | Biens | appartement, maison, immeuble, commerce, bureaux | appartement, maison | onze types : logement, immeuble, terrain, commerce, bureaux, hôtel, exploitation, exception, rural, viager |
 | Calcul | rentabilité, crédit, fiscalité (4 régimes), revente, TRI, notation sur 100 | moteur de l'application Expertisia, réglages par questions fermées | moteur de l'application Expertisia, curseurs réglés par l'expert |
-| Méthodes de valeur | prix comparé aux ventes DVF du quartier | comparaison, capitalisation si loué | toutes celles de la Charte de l'expertise, pondérées |
+| Méthodes de valeur | prix comparé aux ventes DVF proches | comparaison, capitalisation si loué | toutes celles de la Charte de l'expertise, pondérées |
 | Résultat | cash-flow, rendements, DSCR, scénarios, note | valeur, fourchette ± 8 %, prix de présentation, fiabilité | valeur vénale, fourchette, décotes justifiées, réserves |
 | Données publiques | taxe foncière, zone tendue, encadrement, loyers, DPE, vacance, population et dynamique démographique, logements et emploi, ventes, IRL | taxe foncière, DPE, argiles, bruit, antennes, ventes, population et dynamique démographique, logements et emploi, zone tendue, encadrement | les mêmes, plus PLU, risques, IRL |
 | Âge de la population | note : malus si plus de seniors que de jeunes | ligne de contexte | ligne de contexte |
@@ -215,7 +215,7 @@ Le PDF est produit à partir d'une page HTML. Le moteur utilisé est WeasyPrint,
 
 ## Ligne de commande et données DVF
 
-Les ventes DVF ne sont jamais téléchargées. Le script interroge l'API de data.gouv.fr et ne demande que les ventes du secteur du bien, année par année. Quand l'environnement d'exécution n'a pas accès à internet (c'est le cas de ChatGPT), l'assistant passe par le serveur MCP public de data.gouv.fr (`https://mcp.data.gouv.fr/mcp`), à ajouter comme connecteur. La marche à suivre est dans `renta/references/dvf.md`.
+Aucune base de ventes n'est à installer. Le script lit en ligne les ventes du secteur du bien : les fichiers officiels des arrondissements à Paris, l'API du Cerema ailleurs. Quand l'environnement d'exécution n'a pas accès à internet (c'est le cas de ChatGPT), l'assistant passe par le serveur MCP public de data.gouv.fr (`https://mcp.data.gouv.fr/mcp`), à ajouter comme connecteur. La marche à suivre est dans `renta/references/dvf.md`.
 
 En ligne de commande, sans assistant :
 
@@ -231,18 +231,18 @@ Aucune clé d'API n'est nécessaire.
 
 ## Choix des comparables
 
-Les ventes du quartier se comptent souvent par centaines. Le skill n'en garde que les 8 à 12 ventes les plus semblables au bien :
+La règle est celle de l'application renta.immo. Le skill garde au plus 12 ventes, les plus proches du bien et les plus semblables :
 
-1. Il écarte celles qui ne se comparent pas : vente de plus de 24 mois, surface hors de ± 15 %,
-   écart de plus d'une pièce, vente avec cave ou parking quand le bien n'en a pas, prix au m²
-   aberrant. En zone peu dense, les seuils passent à 36 mois et ± 30 %.
-2. Il note les autres de 0 à 100 selon la distance, la date, l'écart de surface, les pièces, et
-   l'étage quand il est connu (DVF ne le donne pas).
-3. Il garde les meilleures notes. S'il en manque, il élargit le rayon, puis l'ancienneté, puis la
-   surface, et l'écrit.
+1. À Paris, le cercle part du bien et s'arrête à la 30e vente semblable (même type, surface à ± 15 %, moins
+   de deux ans), à 1 km au plus. Ailleurs, la recherche s'élargit de 1 à 2 puis 5 km, puis à la commune.
+2. Il écarte les ventes de plus de 24 mois, d'une surface hors de ± 15 %, trop éloignées, au prix au m²
+   aberrant, ou hors Paris vendues avec une annexe. En zone peu dense, les seuils passent à 36 mois et ± 30 %.
+3. Il classe les autres selon la distance, la surface et la date, et prend la médiane des 12 premières.
+   Le prix de vente n'est pas actualisé.
+4. S'il reste moins de 5 ventes, il compare à la médiane de la commune sur cinq ans, et le rapport l'écrit.
 
-Poids et seuils sont dans `renta/scripts/immo_commun/selection.py`, chacun avec sa justification. Le même
-dossier donne toujours la même sélection. L'étude donne la médiane des ventes retenues face au prix demandé. La liste, avec score et motif de chaque vente, est dans `comparables.json`.
+La règle est dans `renta/scripts/ventes_proches.py`. Les mêmes ventes donnent toujours la même sélection. La liste,
+avec le motif de chaque vente, est dans `comparables.json`.
 
 L'utilisateur peut écarter ou imposer une vente par son identifiant de mutation :
 
@@ -250,7 +250,7 @@ L'utilisateur peut écarter ou imposer une vente par son identifiant de mutation
 "comparables_choix": {
   "exclure": {"2025-1382686": "vente entre apparentés, acte consulté"},
   "inclure": {"2026-607766": "même immeuble, même étage"},
-  "nombre": [10, 15]
+  "nombre": [5, 15]
 }
 ```
 Le motif est facultatif, mais il figure au dossier s'il est donné.
@@ -349,7 +349,7 @@ n'affirmons pas que les données restent en Europe.
 ## Choix techniques et leurs raisons
 
 - Données publiques interrogées en direct à leur source officielle, chacune avec son millésime ; une source muette est écrite « indisponible », jamais remplacée par une valeur par défaut.
-- DVF interrogé par l'API publique de data.gouv.fr, sans téléchargement : seules les ventes du secteur du bien sont demandées, et les données sont celles du dernier millésime publié.
+- Ventes DVF lues en ligne à chaque étude (fichiers de data.gouv.fr à Paris, API du Cerema ailleurs) : seules celles du secteur du bien servent, et les données sont celles du dernier millésime publié.
 - Moteur de calcul déterministe. L'IA lit et met en forme ; elle ne donne jamais de valeur. Le même dossier donne toujours le même résultat.
 - Comparables choisis par un score documenté, pas par l'IA : on sait pourquoi chaque vente est retenue ou écartée.
 - Règles fiscales dans un fichier YAML séparé du code, chacune datée et sourcée : elles se relisent et se mettent à jour sans programmer.
@@ -365,7 +365,7 @@ Simulation indicative : pas de quotient familial, report de déficit simplifié,
 
 `renta/scripts/immo_commun/` est partagé par les trois skills (Renta, AVM, Expertisia) et recopié à l'identique dans chacun pour qu'ils s'installent seuls. Il contient l'interrogation des ventes DVF, le géocodage, le chargement des fichiers YAML, la consigne de lecture des pièces, l'export PDF (thèmes `rapport_html.py` et `themes/`, polices sous licence OFL) et Excel et l'envoi par e-mail. Il porte aussi le choix des comparables (`selection.py`), l'étude de marché (`marche.py`) et les données publiques (`donnees.py`). Sa version est dans `immo_commun/VERSION`. Une correction faite ici doit être reportée dans les deux autres dépôts, sauf les gabarits `gabarits/renta/`, propres à ce skill.
 
-Le moteur des immeubles, commerces et bureaux est une copie de celui d'Expertisia. `python outils/synchro_moteur.py --expertisia ../expertisia-skill` signale un écart, et `--maj` recopie.
+Le moteur des immeubles, commerces et bureaux, et la lecture des ventes (`moteur_app/selection.py`), sont des copies de ceux d'Expertisia. `python outils/synchro_moteur.py --expertisia ../expertisia-skill` signale un écart, et `--maj` recopie.
 
 ## Tests
 

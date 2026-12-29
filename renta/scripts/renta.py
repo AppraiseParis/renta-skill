@@ -247,31 +247,21 @@ def calculer(p, F):
 
 
 def comparer_dvf(p):
+    """Le prix au m² face aux ventes proches et semblables (même règle que l'application, cf. ventes_proches)."""
+    import ventes_proches as VP
     from immo_commun import dvf as D
     from immo_commun.geocode import geocoder
     b = p["bien"]
     if b.get("lat") is not None and b.get("lon") is not None:
-        g = {"lat": b["lat"], "lon": b["lon"], "label": b.get("adresse", "")}
+        g = {"lat": b["lat"], "lon": b["lon"], "label": b.get("adresse", ""), "code_commune": b.get("code_commune")}
     else:
         g = geocoder(b["adresse"])
     if not g:
         return None
-    from immo_commun import selection as S
-    an = dt.date.today().year
-    choix = p.get("comparables_choix") or {}
-    bien = {**b, "lat": g["lat"], "lon": g["lon"]}
-    # lignes déjà obtenues par le MCP data.gouv.fr : pas d'appel réseau ; sinon API tabulaire
-    c = D.obtenir(bien, dt.date.today().isoformat(), p.get("comparables_fichier"), p.get("dvf_fichiers"), 500,
-                  range(an - 3, an + 1), S.config(nombre=choix.get("nombre")), choix)
-    tx = c.get("tendance_marche")
-    if tx is None:
-        tx = D.tendance_annuelle(c["retenues"])
-    D.indexer(c["retenues"], tx or 0, dt.date.today().isoformat())
-    st = D.statistiques(c["retenues"], "prix_m2_indexe")
-    return {"n": st.get("n"), "mediane": st.get("mediane"), "q1": st.get("q1"), "q3": st.get("q3"),
-            "rayon_m": c["rayon_utilise_m"], "adresse": g["label"], "contexte_n": c.get("contexte", {}).get("n"),
-            "comparables": [{k: v.get(k) for k in ("id_mutation", "date", "adresse", "surface", "pieces", "prix_m2",
-                                                    "distance_m", "score", "motif")} for v in c["retenues"]]}
+    bien = {**b, "type": b.get("type") or "appartement", "lat": g["lat"], "lon": g["lon"], "code_commune": b.get("code_commune") or g.get("code_commune")}
+    # lignes déjà obtenues par le MCP data.gouv.fr : pas d'appel réseau
+    lignes = D.lire(p["dvf_fichiers"]) if p.get("dvf_fichiers") else None
+    return VP.comparer(bien, g["label"], lignes, p.get("comparables_choix"), p.get("comparables_fichier"))
 
 
 # Données qui décrivent un logement et ne disent rien d'un immeuble entier ou d'un local professionnel
@@ -430,8 +420,10 @@ def main(argv=None):
     if marche and marche.get("n"):
         ecart = ind["prix_m2"] / marche["mediane"] - 1 if ind["prix_m2"] else None
         secs["marche"] = {"titre": "Le prix face au marché", "blocs": [{"type": "texte", "texte":
-            f"{marche['n']} ventes comparables à moins de {marche['rayon_m']} m : médiane {nombre(marche['mediane'])} €/m² "
-            f"(la moitié entre {nombre(marche['q1'])} et {nombre(marche['q3'])} €/m²)."
+            (f"Moins de cinq ventes proches et semblables disponibles : le prix est comparé aux {nombre(marche['n'])} ventes de {marche['commune']} sur cinq ans, "
+             f"médiane {nombre(marche['mediane'])} €/m²." if marche.get("repere") == "commune" else
+             f"{marche['n']} ventes comparables à moins de {marche['rayon_m']} m : médiane {nombre(marche['mediane'])} €/m² "
+             f"(la moitié entre {nombre(marche['q1'])} et {nombre(marche['q3'])} €/m²).")
             + (f" Le prix demandé est {'au-dessus' if ecart > 0 else 'en dessous'} de la médiane de {pct(abs(ecart), 0, False)}." if ecart is not None else "")
             + (" Ces ventes sont des appartements vendus à l'unité : un immeuble se vend en bloc, à un autre prix au m²."
                if b.get("type") == "immeuble" else "")
