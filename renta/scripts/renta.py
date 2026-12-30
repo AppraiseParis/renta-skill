@@ -24,6 +24,8 @@ import yaml  # noqa: E402
 
 from immo_commun.rapport import euros, nombre, pct  # noqa: E402
 import app_renta as APP  # noqa: E402
+import dpe_reclassement as DR  # noqa: E402
+import frais_achat as FA  # noqa: E402
 
 
 def mensualite(capital, taux_annuel, mois):
@@ -112,12 +114,17 @@ def calculer(p, F):
     fn = A.get("frais_notaire")
     if fn is None:
         fn = prix * F["frais"]["notaire_neuf" if A.get("neuf") else "notaire_ancien"]["valeur"]
+    # Appli 1.55.0 : vente notariale interactive ou enchères. Le supplément rejoint les frais d'acquisition, donc le
+    # coût total, le crédit, l'amortissement et la plus-value ; pas d'agence dans ces ventes.
+    mode = FA.du_projet(A)
+    fn_base, fn = fn, fn + mode["total"]
+    agence = A.get("frais_agence", 0) if mode["mode"] == "amiable" else 0
     meubles = A.get("meubles", 0)
     # Travaux majorés d'une provision pour imprévus, comme l'appli Renta (15 % par défaut).
     imprevus = A["imprevus_pct"] if A.get("imprevus_pct") is not None else H["imprevus_travaux_pct"]
     travaux = A.get("travaux", 0) * (1 + imprevus)
     frais_banque = Fi.get("frais_dossier_garantie", 0)
-    cout_total = prix + fn + travaux + meubles + A.get("frais_agence", 0) + frais_banque
+    cout_total = prix + fn + travaux + meubles + agence + frais_banque
     apport = Fi.get("apport", 0)
     emprunt = max(0, cout_total - apport)
     n = int(Fi.get("duree_ans", 20) * 12)
@@ -238,6 +245,8 @@ def calculer(p, F):
         "meilleure_annee_sortie": max(annees, key=lambda x: x["tri"] if x["tri"] is not None else -9)["annee"],
         "prix_m2": round(prix / surface) if surface else None,
         "regime": R["libelle"], "taux_marginal": tmi, "prelevements_sociaux": ps, "horizon": horizon,
+        "frais_notaire": round(fn_base), "frais_mode_achat": round(mode["total"]),
+        "mode_achat_detail": [[lib, calcul, round(m)] for lib, calcul, m in mode["lignes"]],
         "loyer_potentiel": round(loyer_pot), "loyer_effectif": round(loyer0), "travaux_avec_imprevus": round(travaux),
         "charges_detail": {"copropriete": round(copro0), "taxe_fonciere": round(tf0), "assurance_pno": round(pno0),
                            "pourcentages_du_loyer": round(loyer0 * pct_loyer), "cfe": round(cfe), "comptable": round(compta),
@@ -296,6 +305,7 @@ def donnees_publiques(p, F, interroger):
             bien["pieces"] = 2 if n_lots and bien.get("surface") and bien["surface"] / n_lots <= 45 else 3
         pub = DP.collecter(bien, "renta")
         pub = {k: v for k, v in pub.items() if k not in HORS_LOGEMENT.get(b.get("type"), ())}
+        DR.completer(pub)
     pub = pub or {}
     notes = []
     L = p.setdefault("location", {})
@@ -345,7 +355,7 @@ def donnees_publiques(p, F, interroger):
     d = pub.get("dpe") or {}
     if not b.get("dpe") and d.get("etat") == "ok" and str(d["valeur"]).upper() in ("F", "G"):
         notes.append(f"Un DPE classé {d['valeur']} est publié à cette adresse (n° {d['detail'].get('numero')}) : s'il s'agit "
-                     "de ce logement, sa location est restreinte (classe G interdite à la location depuis 2025, F en 2028).")
+                     "de ce logement, sa location est restreinte sur cette étiquette (classe G interdite à la location depuis 2025, F en 2028).")
     return pub, notes
 
 
@@ -370,6 +380,14 @@ def main(argv=None):
         sys.exit(f"Projet refusé : {e}")
     pub, notes_pub = donnees_publiques(p, F, a.donnees)
     ind, annees, alertes, H = calculer(p, F)
+    etat_dpe = DR.etat(p["bien"], pub, len(annees)) if prep["noter"] else None
+    if etat_dpe and etat_dpe["reclassement"]["applicable"]:
+        r = etat_dpe["reclassement"]
+        notes_pub.append(" ".join([f"DPE {etat_dpe['classe']}. {DR.texte(r)}"] + r["alertes"]))
+    if ind["frais_mode_achat"]:
+        m = FA.du_projet(p["achat"])
+        notes_pub.append(f"{FA.LIBELLES[m['mode']]} : {euros(ind['frais_mode_achat'])} de frais propres à ce mode d'achat, compris dans le coût total"
+                         + (". C'est un ordre de grandeur, à vérifier dans les conditions de la vente." if m["estime"] else "."))
     alertes = sorted(set(alertes) | set(notes_pub) | set(prep["notes"]))
     # Murs et bureaux : DVF ne publie ni loyer ni surface pondérée, aucune comparaison honnête n'en sort.
     avec_dvf = (a.dvf or p.get("dvf_fichiers")) and not prep["etranger"] and p["bien"]["type"] not in D.PROFESSIONNELS
@@ -379,7 +397,7 @@ def main(argv=None):
     except D.Refus as e:
         sys.exit(f"Projet refusé : {e}")
     with open(os.path.join(a.sortie, "resultat.json"), "w", encoding="utf-8") as f:
-        json.dump({"indicateurs": ind, "annees": annees, "alertes": alertes, "marche": marche, "donnees_publiques": pub, **extra["resultat"]},
+        json.dump({"indicateurs": ind, "annees": annees, "alertes": alertes, "marche": marche, "donnees_publiques": pub, "dpe": etat_dpe, **extra["resultat"]},
                   f, ensure_ascii=False, indent=1)
 
     b = p.get("bien") or {}
