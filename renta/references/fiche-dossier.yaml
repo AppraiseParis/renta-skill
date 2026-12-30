@@ -10,6 +10,10 @@ champs:
   bien.surface:       {libelle: Surface écrite dans le dossier, type: nombre}
   bien.surface_unite: {libelle: Unité de cette surface, type: choix, options: [m2, sqft]}
   bien.annee_construction: {libelle: Année de construction, type: entier}
+  bien.dpe:           {libelle: Classe du DPE (étiquette énergie), type: choix, options: [A, B, C, D, E, F, G]}
+  bien.dpe_cep:       {libelle: Consommation du DPE en kWh/m²/an d'énergie primaire, type: nombre}
+  bien.dpe_eges:      {libelle: Émissions du DPE en kg CO₂/m²/an, type: nombre}
+  achat.mode:         {libelle: Mode de vente, type: choix, options: [amiable, interactive, encheres], consigne: "interactive ou encheres seulement si le dossier parle d'une vente notariale interactive ou d'enchères notariales"}
   achat.prix:         {libelle: Prix demandé, type: nombre, consigne: "honoraires d'agence compris si le dossier le précise"}
   achat.travaux:      {libelle: Montant des travaux écrit dans le dossier, type: nombre}
   achat.frais_notaire: {libelle: Frais d'acquisition écrits dans le dossier, type: nombre}

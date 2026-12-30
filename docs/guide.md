@@ -43,6 +43,14 @@ Le skill refait les calculs avec les chiffres du dossier, dans sa devise. Il n'a
 
 `renta/scripts/renta.py`, déterministe : le même projet donne toujours le même résultat. Il calcule le coût total de l'achat (frais de notaire, travaux, meubles), le crédit (mensualité, assurance, frais de dossier et de garantie), le rendement brut et net, l'effort d'épargne mois par mois, et une projection année par année jusqu'à la revente : impôt sur les loyers, plus-value et son impôt, gain net, TRI.
 
+### Le mode d'achat
+
+Les frais de notaire saisis décrivent une vente amiable. Pour une vente notariale interactive, le skill ajoute les honoraires de négociation du notaire : le montant que vous donnez, sinon l'ordre de grandeur de l'ancien barème (5 % HT jusqu'à 45 735 €, 2,5 % au-delà, plus la TVA). Pour des enchères notariales, il ajoute les frais préalables (2,4 % du prix par défaut) et la différence entre l'émolument d'adjudication et celui d'une vente. Il ne compte pas d'honoraires d'agence dans ces deux cas.
+
+### Le DPE et l'interdiction de louer
+
+Le calendrier retenu est celui de la France hexagonale : G depuis 2025, F en 2028, E en 2034. Au 1er janvier 2027, le coefficient qui convertit l'électricité en énergie primaire passe à 1,7. Un logement chauffé à l'électricité peut donc gagner une classe sans travaux. Le skill recalcule la classe si vous lui donnez l'énergie de chauffage et la période du DPE, ou s'il trouve le DPE dans la base de l'ADEME. S'il manque une information, il retient la classe la plus défavorable. Le résultat est une estimation : seule l'attestation de l'ADEME, gratuite, fait foi. Les seuils relevés au-dessus de 800 m d'altitude et l'outre-mer ne sont pas gérés.
+
 ### La fiscalité
 
 Quatre régimes : micro-foncier, foncier réel (déficit imputable sur le revenu global plafonné à 10 700 €, report sur 10 ans), micro-BIC et LMNP au réel (amortissement du bâti et des meubles, sans créer de déficit). Prélèvements sociaux, abattements pour durée de détention sur la plus-value, réintégration des amortissements LMNP à la revente. Chaque règle est datée et sourcée dans `renta/bareme/fiscalite.yaml`, qui se met à jour à chaque loi de finances sans toucher au code.
@@ -257,7 +265,7 @@ Avec `--donnees`, le script interroge aussi des sources publiques en accès libr
 | Zone tendue (zonage TLV) | décret n° 2025-1267 (data.gouv.fr) | point d'attention sur la hausse du loyer à la relocation |
 | Encadrement du niveau des loyers | loyers de référence de la Ville de Paris (opendata.paris.fr) ; ailleurs, référentiel national des loyers de référence (data.gouv.fr, ODbL), chaque ligne renvoyant à son arrêté préfectoral | alerte si le loyer saisi dépasse le loyer de référence majoré du secteur |
 | Loyer d'annonce de la commune | carte des loyers de la DHUP (data.gouv.fr) | référence affichée, jamais un loyer proposé |
-| DPE publié à l'adresse | base des DPE de l'ADEME | point d'attention si un DPE F ou G y est publié |
+| DPE publié à l'adresse | base des DPE de l'ADEME | point d'attention si un DPE F ou G y est publié ; classe recalculée au coefficient de 2027 si le logement est chauffé à l'électricité |
 | Vacance du parc privé | LOVAC (data.gouv.fr) | contexte |
 | Population et son évolution | INSEE | contexte |
 | Âge de la population : seniors (65 ans et plus) pour 100 jeunes (moins de 20 ans), évolution annuelle, soldes naturel et migratoire | INSEE, recensement (API Melodi) | notation : −1 point si les seniors sont plus nombreux que les jeunes, −2 si la population baisse aussi ou au-delà de 130 |

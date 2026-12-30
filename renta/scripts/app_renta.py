@@ -18,6 +18,8 @@ import copy
 import datetime as dt
 import html
 
+import dpe_reclassement as DR
+import frais_achat as FA
 from immo_commun import secteur as SE  # noqa: E402
 
 MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"]
@@ -170,6 +172,9 @@ def construire(p, F, calculer, pub, marche, marque_nom=None, prep=None, ajouts=N
     regime = ind["regime"]
     dpe = (b.get("dpe") or ((pub.get("dpe") or {}).get("valeur") if (pub.get("dpe") or {}).get("etat") == "ok" else None))
 
+    # Calendrier d'interdiction de louer (appli 1.55.0) : sur la classe recalculée au facteur électrique 1,7
+    ed = DR.etat(b, pub, hz_n) if noter else {"classe_calendrier": dpe, "libelle": dpe, "recalcule": False, "risque": None, "echeance": None}
+
     # Références de marché disponibles
     la = pub.get("loyers_annonce") or {}
     loyer_m2_marche = la["valeur"] if la.get("etat") == "ok" else None
@@ -205,7 +210,8 @@ def construire(p, F, calculer, pub, marche, marque_nom=None, prep=None, ajouts=N
     ch = por.get("chomage_pct") / 100 if por.get("chomage_pct") is not None else None
     hlm = por.get("locataires_hlm_pct") / 100 if por.get("locataires_hlm_pct") is not None else None
     vac_rp = por.get("vacance_pct") / 100 if por.get("vacance_pct") is not None else None
-    dpe_n = dpe or "D"
+    dpe_n = str(dpe or "D").upper()
+    dpe_c = ed["classe_calendrier"] or dpe_n
     tr_prix = (A.get("travaux", 0)) / A["prix"]
     copro_r = L.get("charges_copro_non_recup_an", 0) / v["loyer_pot"] if v["loyer_pot"] else 0
     note_pop = lambda t, h, bo, ma: 0 if t is None else h if t >= 0.03 else bo if t >= 0 else 0 if t > -0.03 else ma
@@ -238,7 +244,8 @@ def construire(p, F, calculer, pub, marche, marque_nom=None, prep=None, ajouts=N
         ["Démographie", "Part logements sociaux", "20.0 % (défaut)" if hlm is None else fmtPct(hlm, 1), SE.note_hlm(hlm if hlm is not None else 0.20), "≤25%→2, ≤40%→1", "—"],
         ["Démographie", "Indice délinquance", "1.00 (défaut)", 2, "≤1→2, ≤1,3→1", "OK"],
         ["Démographie", "Transport (min à pied)", "8 (défaut)", 1, "≤10min→1", "—"],
-        ["DPE/Régl.", "DPE réglementaire", defaut(dpe, dpe_n), 3 if dpe_n in "ABCD" else 1 if dpe_n == "E" else 0, "A-D→3, E→1, F/G→0", "—"],
+        ["DPE/Régl.", "DPE réglementaire", defaut(dpe, dpe_c), 3 if dpe_c in "ABCD" else 1 if dpe_c == "E" else 0, "A-D→3, E→1, F/G→0",
+         f"Recalculé (DPE {dpe_n}, facteur 1,7)" if ed["recalcule"] else "—"],
         ["DPE/Régl.", "Risque Géorisques", "Modéré (défaut)", 2, "Faible/Modéré→2, Fort→0", "OK"],
     ]
     if not noter:      # la notation est réglée pour un logement en France : ailleurs, elle n'aurait pas de sens
@@ -273,13 +280,15 @@ def construire(p, F, calculer, pub, marche, marque_nom=None, prep=None, ajouts=N
     elif total >= 50 or (dscr >= 1.10 and cf > -200):
         cls, icon = "warn", "⚠️"
         iss = ([f"DSCR {fmtX(dscr)} juste"] if dscr < 1.20 else []) + ([f"effort d'épargne {fmtE(abs(cf))}/mois"] if cf < 0 else []) \
-            + ([f"prix {fmtPct(v['ecart_prix_max'], 0)} au-dessus du prix max"] if (v["ecart_prix_max"] or 0) > 0.10 else [])
+            + ([f"prix {fmtPct(v['ecart_prix_max'], 0)} au-dessus du prix max"] if (v["ecart_prix_max"] or 0) > 0.10 else []) \
+            + ([f"DPE {ed['libelle']} interdit en {ed['echeance']}"] if ed["risque"] == "interdit_during" else [])
         msg = f"<strong>Dossier à négocier</strong> — score {total}/100" + (f", TRI {fmtPct(irr, 1)}" if irr is not None else "") \
               + f". Points à travailler : {', '.join(iss) if iss else 'marges serrées, peu de coussin'}."
     else:
         cls, icon = "no", "🛑"
         bl = ([f"DSCR {fmtX(dscr)} sous le seuil bancaire"] if dscr < 1.10 else []) + ([f"effort d'épargne {fmtE(abs(cf))}/mois"] if cf < -300 else []) \
-            + ([f"TRI {fmtPct(irr, 1)} insuffisant"] if irr is not None and irr < 0.03 else [])
+            + ([f"TRI {fmtPct(irr, 1)} insuffisant"] if irr is not None and irr < 0.03 else []) \
+            + ([f"DPE {ed['libelle']} interdit location"] if ed["risque"] == "interdit_now" else [])
         msg = f"<strong>Dossier à abandonner ou refondre</strong> — score {total}/100. Bloquants : {', '.join(bl) if bl else 'rentabilité et sécurité insuffisantes'}."
     headline = f'<div class="ha-icon">{icon}</div><div>{msg}</div>'
 
@@ -361,7 +370,9 @@ def construire(p, F, calculer, pub, marche, marque_nom=None, prep=None, ajouts=N
                  + (f" ({fmtE(prix_m2)}/m² coût total)" if prix_m2 else "")
                  + f". Financement : <strong>{fmtE(v['apport'])} d'apport ({round(v['apport'] / A['prix'] * 100)} %)</strong> + <strong>{fmtE(ind['emprunt'])} emprunté</strong>"
                  + f" sur {Fi.get('duree_ans', 20)} ans à {fmtPct(Fi.get('taux', 0.035), 2)} → mensualité {fmtE(ind['mensualite'] + ind['assurance_mensuelle'])}/mois.",
-                 f"Usage : <strong>{usage}</strong> en <strong>{esc(regime)}</strong>.{loyer_str}" + (f" DPE {esc(dpe)}." if dpe else "")
+                 f"Usage : <strong>{usage}</strong> en <strong>{esc(regime)}</strong>.{loyer_str}" + (f" DPE {esc(ed['libelle'])}" + (f" (interdiction location {ed['echeance']})" if ed["echeance"] else "")
+                    + (" — classe recalculée au facteur électrique 1,7 (arrêté du 19 août 2026), estimation sans nouveau DPE" if ed["recalcule"] else "")
+                    + "." if dpe else "")
                  + f" Détention projetée <strong>{hz_n} ans</strong>, appréciation {fmtPct(H['appreciation']['ct'])} CT / {fmtPct(H['appreciation']['mt'])} MT / {fmtPct(H['appreciation']['lt'])} LT."]
     blocs = [{"titre": None, "surtitre": "Ce dossier tient-il la route ?", "cls": cls, "headline": headline, "paragraphes": situation}]
     goL, goC = ({"go": "Autofinancé", "warn": "Équilibre fragile", "no": "Déficitaire"}[cls], cls) if not noter else (("Feu vert sous réserve de négociation", "go") if total >= 65 else ("À regarder de près", "warn") if total >= 50 else ("Dossier risqué", "no"))
@@ -380,6 +391,13 @@ def construire(p, F, calculer, pub, marche, marque_nom=None, prep=None, ajouts=N
         p1.append(f"<strong>Effet de {term('levier')} négatif</strong> ({fmtX(lev)}×) : la dette vous coûte plus qu'elle ne rapporte. À taux 0,5 pt plus bas, cela peut basculer favorablement : surveillez les conditions de crédit.")
     elif noter and prix_vs_dvf is not None:
         p1.append(f"Prix d'achat {'+' + fmtPct(prix_vs_dvf, 1) + ' au-dessus' if prix_vs_dvf >= 0 else fmtPct(prix_vs_dvf, 1) + ' sous'} la médiane DVF ({fmtE(dvf_med)}/m²). " + ("Surcote significative — négocier impératif." if prix_vs_dvf > 0.10 else "Cohérent avec le marché local."))
+    if ed["risque"] == "interdit_now":
+        p1.append(f"<strong>Alerte réglementaire DPE {ed['libelle']} :</strong> location interdite depuis {ed['echeance']}. Travaux de rénovation énergétique à budgéter avant mise en location.")
+    elif ed["risque"] == "interdit_during":
+        reno = f" (~{fmtE(450 * surface)})" if surface else ""
+        p1.append(f"<strong>Risque DPE {ed['libelle']} :</strong> interdit en {ed['echeance']}, soit dans la durée de détention. Soit vous rénovez{reno}, soit vous sortez avant.")
+    if ed["recalcule"] and DR.phrase_calendrier(ed):
+        p1.append(DR.phrase_calendrier(ed))
     cond = []
     if loyer_vs is not None and loyer_vs > 0.08:
         cond.append(f"⚠️ loyer {fmtPct(loyer_vs, 0)} au-dessus du marché DHUP — confirmer avec des comparables")
@@ -434,9 +452,14 @@ def construire(p, F, calculer, pub, marche, marque_nom=None, prep=None, ajouts=N
     d_pub = pub.get("dpe") or {}
     if d_pub.get("etat") == "ok":
         dd = d_pub.get("detail") or {}
-        p5.append(f"DPE publié à l'adresse dans la base de l'ADEME : <strong>{esc(d_pub['valeur'])}</strong>" + (f", diagnostic n° {esc(dd.get('numero'))}" if dd.get("numero") else "") + ".")
+        cep = (dd.get("reclassement") or {}).get("dpe_cep")
+        p5.append(f"DPE publié à l'adresse dans la base de l'ADEME : <strong>{esc(d_pub['valeur'])}</strong>" + (f", énergie primaire {fmt(cep)} kWh/m²/an" if cep is not None else "") + (f", diagnostic n° {esc(dd.get('numero'))}" if dd.get("numero") else "") + ".")
     if tendue:
         p5.append("<strong>Zone tendue</strong> (zonage TLV) : encadrement de l'évolution annuelle des loyers et taxe sur logements vacants. Vérifier si la commune applique aussi le plafond loyer médian.")
+    if ed["echeance"]:
+        p5.append(f"DPE {ed['libelle']} : " + {"interdit_now": f"<strong>déjà interdit à la location</strong> ({ed['echeance']})",
+                                               "interdit_during": f"<strong>interdit en {ed['echeance']}</strong> (avant fin de détention)"}.get(
+                                                   ed["risque"], f"OK durant l'horizon (interdit {ed['echeance']})") + ".")
     if p5:
         blocs.append({"titre": "5. Quartier & environnement", "paragraphes": p5})
 
@@ -480,8 +503,10 @@ def construire(p, F, calculer, pub, marche, marque_nom=None, prep=None, ajouts=N
     vac_pct = (L["vacance_mois"] if L.get("vacance_mois") is not None else H["vacance_mois"]) / 12
     hyp = [["Prix d'achat FAI", fmtE(A["prix"]), saisi("achat", "prix")], ["Surface", f"{fmt(surface)} m²", saisi("bien", "surface")],
            ["État à l'achat", "Neuf / VEFA" if A.get("neuf") else "Ancien", saisi("achat", "neuf")],
-           ["Frais de notaire", fmtPct((ind["cout_total"] - A["prix"] - ind["travaux_avec_imprevus"] - A.get("meubles", 0) - A.get("frais_agence", 0) - Fi.get("frais_dossier_garantie", 0)) / A["prix"], 1), saisi("achat", "frais_notaire")],
+           ["Frais de notaire", fmtPct((ind["cout_total"] - A["prix"] - ind["travaux_avec_imprevus"] - A.get("meubles", 0) - A.get("frais_agence", 0) - Fi.get("frais_dossier_garantie", 0) - ind["frais_mode_achat"]) / A["prix"], 1), saisi("achat", "frais_notaire")],
            ["Travaux initiaux", fmtE(A.get("travaux", 0)), saisi("achat", "travaux")]]
+    if ind["mode_achat_detail"]:
+        hyp.insert(4, ["Mode d'achat", f"{FA.LIBELLES[A['mode']]} — frais propres {fmtE(ind['frais_mode_achat'])}", saisi("achat", "mode")])
     if A.get("meubles"):
         hyp.append(["Mobilier", fmtE(A["meubles"]), "Saisie"])
     hyp += [["Apport", fmtE(v["apport"]), saisi("financement", "apport")], ["Taux du crédit", fmtPct(Fi.get("taux", 0.035), 2), saisi("financement", "taux")],
@@ -505,7 +530,7 @@ def construire(p, F, calculer, pub, marche, marque_nom=None, prep=None, ajouts=N
     if cd["comptable"]:
         hyp.append(["Expert-comptable", fmtE(cd["comptable"]) + "/an", saisi("location", "comptable")])
     if A.get("travaux"):
-        hyp.insert(5, ["Imprévus sur travaux", fmtPct(ind["travaux_avec_imprevus"] / A["travaux"] - 1, 0), saisi("achat", "imprevus_pct")])
+        hyp.insert(6 if ind["mode_achat_detail"] else 5, ["Imprévus sur travaux", fmtPct(ind["travaux_avec_imprevus"] / A["travaux"] - 1, 0), saisi("achat", "imprevus_pct")])
     if dpe:
         hyp.append(["DPE", esc(dpe), "Saisie" if b.get("dpe") else "ADEME (base DPE)"])
     pj = p.get("projection") or {}

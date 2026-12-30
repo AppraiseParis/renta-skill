@@ -11,6 +11,8 @@ import copy
 import datetime as dt
 
 import app_renta as APP
+import dpe_reclassement as DR
+import frais_achat as FA
 import valeur_revenu as VR
 from immo_commun import types_bien as TB
 from immo_commun.rapport import euros, nombre, pct
@@ -43,10 +45,23 @@ def preparer(p, F):
         raise Refus("adresse du bien absente du dossier : demandez-la à l'utilisateur (bien.adresse), sans la déduire")
     if not (p.get("achat") or {}).get("prix"):
         raise Refus("prix d'achat manquant (achat.prix)")
+    try:
+        FA.du_projet(p["achat"])
+    except ValueError as e:
+        raise Refus(str(e))
+    mode = p["achat"].get("mode") or "amiable"
+    if mode != "amiable" and etranger:
+        raise Refus("les ventes notariales (achat.mode) n'existent qu'en France")
+    if DR.verifier(b):
+        raise Refus(DR.verifier(b))
     p.setdefault("financement", {})
     L, X, J = p.setdefault("location", {}), p.setdefault("fiscalite", {}), p.setdefault("projection", {})
     notes, injectes = [], {}
     origine = {bloc: set(p.get(bloc) or {}) for bloc in ("bien", "achat", "financement", "location", "fiscalite", "projection")}
+
+    if mode != "amiable" and p["achat"].get("frais_agence"):
+        p["achat"]["frais_agence"] = 0
+        notes.append("Honoraires d'agence ignorés : il n'y a pas d'agence dans une vente notariale.")
 
     def defaut(bloc, cle, valeur, raison):
         if p[bloc].get(cle) is None:
@@ -537,7 +552,7 @@ def origines(p, v, F, prep):
     defauts = {"vacance_mois": H["vacance_mois"], "impayes_pct": H["impayes_pct"], "entretien_pct": H["entretien_pct_loyer"], "capex_pct": H["capex_pct"],
                "horizon": H.get("horizon", 20), "taux": 0.035, "duree_ans": 20, "tmi": ind["taux_marginal"], "regime": "foncier_micro",
                "frais_notaire": ind["cout_total"] - p["achat"]["prix"] - ind["travaux_avec_imprevus"] - p["achat"].get("meubles", 0)
-               - p["achat"].get("frais_agence", 0) - p["financement"].get("frais_dossier_garantie", 0)}
+               - p["achat"].get("frais_agence", 0) - p["financement"].get("frais_dossier_garantie", 0) - ind["frais_mode_achat"]}
     for bloc, cle, lib, f in DONNEES:
         if prep["etranger"] and cle == "tmi":
             continue

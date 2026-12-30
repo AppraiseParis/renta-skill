@@ -41,6 +41,15 @@ Si c'est une **proposition en PDF** (plaquette, présentation à des investisseu
 - Apport, taux et durée du crédit (à défaut : 20 ans au taux du moment, dites-le).
 - Location nue ou meublée, et sa tranche d'imposition (0, 11, 30, 41 ou 45 %).
 - Combien de temps il compte garder le bien.
+- Le mode d'achat, si l'annonce parle de vente notariale : `achat.mode` vaut `amiable` (défaut), `interactive` ou
+  `encheres`. Les frais propres au mode s'ajoutent à `frais_notaire`, qui décrit une vente amiable : ne les y mettez pas.
+  Montants connus : `achat.negociation_notaire` (€ TTC, vente interactive), `achat.frais_prealables_pct` (0.024 pour 2,4 %,
+  enchères). Sans eux, le script applique un ordre de grandeur et l'écrit.
+- Pour un DPE E, F ou G : le chauffage est-il électrique, et de quand date le DPE ? Relevez dans `bien` : `dpe` (A à G),
+  `dpe_energie` (`elec` si chauffage et eau chaude sont électriques, `elec_mixte` si le chauffage seul l'est, `autre`), `dpe_base`
+  (2.3 pour un DPE d'avant 2026, 1.9 en 2026 ou avec une attestation de 2026, 1.7 à partir de 2027), `dpe_cep` (kWh/m²/an d'énergie
+  primaire), `dpe_eges` (kg CO₂/m²/an), `dpe_part_elec` (0.6 pour 60 %, si `elec_mixte`). Ne devinez aucun de ces champs :
+  vides, la classe du document reste. La classe recalculée est une estimation, l'attestation gratuite de l'ADEME fait foi.
 Proposez le régime fiscal le plus simple qui convient, puis comparez avec le réel en
 relançant le script (`"regime"` : `foncier_micro`, `foncier_reel`, `lmnp_micro`, `lmnp_reel`).
 

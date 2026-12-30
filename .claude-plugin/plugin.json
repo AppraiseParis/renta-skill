@@ -1,6 +1,6 @@
 {
   "name": "renta",
-  "version": "1.6.1",
+  "version": "1.7.0",
   "description": "Rentabilité d'un investissement locatif, et analyse critique d'une proposition d'investissement reçue en PDF : logement, immeuble, commerce, bureaux.",
   "author": {
     "name": "Anthony Aouate",
